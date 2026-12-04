@@ -32,6 +32,7 @@ Every color in the sky, terrain, blocks, and Aïbbo's shell derives from the act
 - **Power-Ups & Secrets** — Collect **Super** power-ups to grow taller, smash bricks, crouch, and take an extra hit, or find the hidden **Star Power** for temporary invincibility.
 - **Enemies & Combos** — Stomp Goombas and Koopas, kick Koopa shells to clear rows of enemies, and chain stomp combos (`100` → `200` → `400` → `800` → `1000`).
 - **Synthesized Audio & High Scores** — Procedural Web Audio sound effects and fanfares, plus automatic local best-score tracking.
+- **Smartphone & Touch Ready** — Automatic multi-touch on-screen controls (`◀` `▶`, `RUN`, `JUMP`, `▼`, pause, and mute) with thumb-slide support and responsive portrait/landscape framing.
 - **Zero Dependencies** — Everything lives in [`index.html`](index.html), so it plays completely offline.
 
 ## Controls
@@ -46,6 +47,8 @@ Every color in the sky, terrain, blocks, and Aïbbo's shell derives from the act
 | `Q` | Return to Game Vibes (while paused) |
 | `M` | Toggle sound on / off |
 | `?` | Show controls overlay |
+
+On touchscreens (smartphones & tablets), multi-touch on-screen buttons (`◀` `▶`, `RUN`, `JUMP`, crouch when Super, plus top-bar mute and pause) appear automatically.
 
 ## Installing & Playing
 

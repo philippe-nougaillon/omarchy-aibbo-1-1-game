@@ -2,27 +2,85 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1b26">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <title>Aïbbo 1-1</title>
 <meta name="description" content="Run, jump, and stomp through World 1-1 as Aïbbo">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
-  canvas { display: block; width: 100vw; height: 100vh; }
-  #hud { position: fixed; inset: 14px 20px auto 20px; display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 17px; font-weight: 700; pointer-events: none; z-index: 2; }
-  #hud .hud-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  #hud .pill { padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--background) 78%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent); backdrop-filter: blur(4px); }
+  html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: calc(20px + env(safe-area-inset-left)); right: calc(20px + env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: clamp(12px, 2.2vw, 17px); font-weight: 700; pointer-events: none; z-index: 2; }
+  #hud .hud-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #hud .hud-group:last-child { justify-content: flex-end; }
+  #hud .pill { padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--background) 78%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent); backdrop-filter: blur(4px); white-space: nowrap; }
+  #hud .hud-btn { pointer-events: auto; cursor: pointer; color: var(--foreground); font: inherit; display: none; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; -webkit-tap-highlight-color: transparent; }
+  #hud .hud-btn svg { width: 15px; height: 15px; display: block; }
+  #hud .hud-btn:active { transform: scale(0.93); border-color: var(--accent); color: var(--accent); }
+  body.touch #hud .hud-btn { display: inline-flex; }
   #hud .accent { color: var(--accent); }
   #hud .gold { color: var(--yellow); }
   #hud .cyan { color: var(--cyan); }
-  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; z-index: 5; background: color-mix(in srgb, var(--background) 42%, transparent); }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; z-index: 5; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: color-mix(in srgb, var(--background) 42%, transparent); }
   .screen.show { display: grid; }
-  .screen > div { padding: 28px 44px; border-radius: 16px; background: color-mix(in srgb, var(--background) 90%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28); max-width: 90vw; }
+  .screen > div { padding: clamp(18px, 4vw, 28px) clamp(20px, 5vw, 44px); border-radius: 16px; background: color-mix(in srgb, var(--background) 90%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28); max-width: min(92vw, 680px); box-sizing: border-box; }
   .screen button, .screen [data-click] { pointer-events: auto; }
-  .screen h1 { margin: 0 0 14px; font-size: 58px; letter-spacing: 4px; color: var(--accent); }
-  .screen p { margin: 8px 0; font-size: 18px; }
+  .screen h1 { margin: 0 0 12px; font-size: clamp(32px, 8vw, 58px); letter-spacing: 3px; color: var(--accent); }
+  .screen p { margin: 8px 0; font-size: clamp(14px, 2.8vw, 18px); line-height: 1.4; }
+  .screen .btn { margin: 12px 6px 2px; padding: 10px 22px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, var(--background)); color: var(--foreground); font: inherit; font-weight: 700; font-size: clamp(14px, 2.8vw, 17px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .screen .btn:active { transform: scale(0.95); background: color-mix(in srgb, var(--accent) 34%, var(--background)); }
   .key { color: var(--accent); font-weight: 700; }
   .dim { color: color-mix(in srgb, var(--foreground) 58%, var(--background)); }
-  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
+  .touch-only { display: none; }
+  body.touch .touch-only { display: block; }
+  body.touch .touch-only-inline { display: inline-block; }
+  body.touch .desktop-only { display: none; }
+  .touch-only-inline { display: none; }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: clamp(13px, 2.6vw, 18px); text-align: left; }
+
+  /* Mobile multi-touch controls (hidden on desktop / Omarchy keyboard play) */
+  #touch-controls { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; align-items: flex-end; padding: 12px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); pointer-events: none; z-index: 4; box-sizing: border-box; transition: opacity 0.15s ease; }
+  body.touch #touch-controls { display: flex; }
+  body.touch:not(.playing) #touch-controls { opacity: 0.3; }
+  body.touch:not(.playing) #touch-controls .tpad { pointer-events: none; }
+  body.touch.portrait #touch-controls { align-items: center; background: color-mix(in srgb, var(--background) 92%, #000000); border-top: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); }
+  body.touch:not(.playing) #btn-pause { display: none; }
+  body.touch.paused #btn-pause { display: inline-flex; }
+  .tpad { display: flex; align-items: center; gap: 12px; pointer-events: auto; touch-action: none; }
+  .tbtn { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: inherit; font-size: 22px; font-weight: 800; color: var(--foreground); background: color-mix(in srgb, var(--background) 62%, transparent); border: 2px solid color-mix(in srgb, var(--foreground) 30%, transparent); backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26); touch-action: none; -webkit-tap-highlight-color: transparent; transition: transform 0.06s ease, background 0.06s ease, border-color 0.06s ease; }
+  .tbtn.jump { width: 76px; height: 76px; font-size: 14px; letter-spacing: 1px; border-color: color-mix(in srgb, var(--accent) 65%, transparent); color: var(--accent); }
+  .tbtn.run { width: 58px; height: 58px; font-size: 13px; letter-spacing: 0.5px; margin-top: 16px; border-color: color-mix(in srgb, var(--yellow) 55%, transparent); color: var(--yellow); }
+  .tbtn.crouch { width: 50px; height: 50px; font-size: 18px; }
+  .tbtn.crouch[hidden] { display: none; }
+  .tbtn.active { transform: scale(0.92); background: color-mix(in srgb, var(--accent) 34%, var(--background)); border-color: var(--accent); color: var(--foreground); }
+  .tbtn.run.active { background: color-mix(in srgb, var(--yellow) 32%, var(--background)); border-color: var(--yellow); }
+
+  @media (max-width: 640px) {
+    #hud { top: calc(8px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; }
+    #hud .hud-group { gap: 5px; }
+    #hud .pill { padding: 4px 8px; }
+    #hud .best-pill { display: none; }
+  }
+  @media (max-width: 480px) {
+    #hud .world-pill { display: none; }
+  }
+  @media (max-width: 420px) {
+    #touch-controls { padding: 10px calc(10px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+    .tpad { gap: 8px; }
+    .tbtn { width: 56px; height: 56px; font-size: 20px; }
+    .tbtn.jump { width: 68px; height: 68px; font-size: 13px; }
+    .tbtn.run { width: 52px; height: 52px; font-size: 12px; margin-top: 12px; }
+    .tbtn.crouch { width: 44px; height: 44px; font-size: 16px; }
+  }
+  @media (max-height: 460px) and (orientation: landscape) {
+    #hud { top: calc(8px + env(safe-area-inset-top)); font-size: 13px; }
+    #hud .pill { padding: 3px 9px; }
+    .tbtn { width: 56px; height: 56px; font-size: 20px; }
+    .tbtn.jump { width: 68px; height: 68px; font-size: 13px; }
+    .tbtn.run { width: 52px; height: 52px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
@@ -35,30 +93,51 @@
     <span class="pill" id="power-pill" hidden><span id="power-label" class="cyan">SUPER</span></span>
   </div>
   <div class="hud-group">
-    <span class="pill">WORLD <span class="accent">1-1</span></span>
+    <span class="pill world-pill">WORLD <span class="accent">1-1</span></span>
     <span class="pill">TIME <span id="timer">400</span></span>
-    <span class="pill dim">BEST <span id="best">—</span></span>
+    <span class="pill dim best-pill">BEST <span id="best">—</span></span>
+    <button id="btn-mute" class="pill hud-btn" type="button" aria-label="Toggle sound"></button>
+    <button id="btn-pause" class="pill hud-btn" type="button" aria-label="Pause game"></button>
+  </div>
+</div>
+
+<div id="touch-controls" aria-label="Touch controls">
+  <div id="pad-move" class="tpad">
+    <button class="tbtn" type="button" data-action="left" aria-label="Move left">◀</button>
+    <button class="tbtn" type="button" data-action="right" aria-label="Move right">▶</button>
+    <button id="btn-crouch" class="tbtn crouch" type="button" data-action="down" aria-label="Crouch" hidden>▼</button>
+  </div>
+  <div id="pad-actions" class="tpad">
+    <button class="tbtn run" type="button" data-action="run" aria-label="Sprint">RUN</button>
+    <button class="tbtn jump" type="button" data-action="jump" aria-label="Jump">JUMP</button>
   </div>
 </div>
 
 <div id="title" class="screen show"><div>
   <h1>AÏBBO 1-1</h1>
   <p>Run, jump, and stomp through World 1-1 to reach the fortress flagpole.</p>
-  <p><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move · <span class="key">Space</span> / <span class="key">↑</span> jump · <span class="key">Shift</span> sprint</p>
-  <p class="dim">Press <span class="key">Space</span> to start · ? for all controls</p>
+  <p class="desktop-only"><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move · <span class="key">Space</span> / <span class="key">↑</span> jump · <span class="key">Shift</span> sprint</p>
+  <p class="dim desktop-only">Press <span class="key">Space</span> to start · ? for all controls</p>
+  <p class="dim touch-only">Use on-screen buttons to run, sprint, and jump</p>
+  <p class="touch-only"><span class="key">Tap anywhere</span> to start</p>
 </div></div>
 
 <div id="paused" class="screen"><div>
   <h1>PAUSED</h1>
-  <p>Press <span class="key">Esc</span> to resume</p>
-  <p class="leave">Press <span class="key">Q</span> to go back to Game Vibes</p>
+  <p class="desktop-only">Press <span class="key">Esc</span> to resume</p>
+  <p class="leave desktop-only">Press <span class="key">Q</span> to go back to Game Vibes</p>
+  <div class="touch-only">
+    <button id="btn-resume" class="btn" type="button">Resume</button>
+    <button id="btn-restart" class="btn" type="button">Restart</button>
+  </div>
 </div></div>
 
 <div id="over" class="screen"><div>
   <h1 id="over-title">GAME OVER</h1>
   <p id="over-detail"></p>
   <p id="over-best" class="key"></p>
-  <p>Press <span class="key">Space</span> to play again</p>
+  <p class="desktop-only">Press <span class="key">Space</span> to play again</p>
+  <p class="touch-only"><span class="key">Tap anywhere</span> to play again</p>
 </div></div>
 
 <div id="help" class="screen"><div>
@@ -109,6 +188,8 @@ function themed(fallback) {
 }
 
 for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+const _themeMeta = document.querySelector('meta[name="theme-color"]');
+if (_themeMeta) _themeMeta.content = PALETTE.background;
 const _light = PALETTE.mode === 'light';
 
 const saved = {
@@ -129,17 +210,31 @@ function random() {
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let viewW = innerWidth, viewH = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+let isTouchUI = matchMedia('(pointer: coarse)').matches || launchParam('touch') === '1';
+let touchDockH = 0;
+
+function syncTouchMode() {
+  document.body.classList.toggle('touch', isTouchUI);
+  const portrait = isTouchUI && viewH > viewW * 1.05;
+  document.body.classList.toggle('portrait', portrait);
+  touchDockH = portrait ? Math.round(Math.min(190, Math.max(138, viewH * 0.21))) : 0;
+  const tc = document.getElementById('touch-controls');
+  if (tc) tc.style.height = portrait ? `${touchDockH}px` : '';
+}
 
 function resizeCanvas() {
-  viewW = innerWidth;
-  viewH = innerHeight;
+  viewW = visualViewport?.width ?? innerWidth;
+  viewH = visualViewport?.height ?? innerHeight;
   dpr = Math.min(devicePixelRatio || 1, 2);
+  syncTouchMode();
   canvas.width = Math.max(1, Math.round(viewW * dpr));
   canvas.height = Math.max(1, Math.round(viewH * dpr));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (typeof resized === 'function') resized();
 }
 addEventListener('resize', resizeCanvas);
+addEventListener('orientationchange', () => setTimeout(resizeCanvas, 60));
+visualViewport?.addEventListener('resize', resizeCanvas);
 
 const ACTIONS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
@@ -148,9 +243,10 @@ const ACTIONS = {
   action: ['Space', 'Enter'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'],
 };
 const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
+const _touchHeld = new Set(), _touchPressed = new Set(), _touchStepPressed = new Set();
 let _inStep = false;
-const isHeld = action => ACTIONS[action].some(code => _held.has(code));
-const wasPressed = action => ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
+const isHeld = action => _touchHeld.has(action) || ACTIONS[action].some(code => _held.has(code));
+const wasPressed = action => (_inStep ? _touchStepPressed : _touchPressed).has(action) || ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
 addEventListener('keydown', event => {
   if (Object.values(ACTIONS).flat().includes(event.code)) event.preventDefault();
   const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(event.code));
@@ -159,7 +255,41 @@ addEventListener('keydown', event => {
   _unlockSound();
 });
 addEventListener('keyup', event => _held.delete(event.code));
-addEventListener('blur', () => _held.clear());
+addEventListener('blur', () => { _held.clear(); _clearTouchInputs(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { _held.clear(); _clearTouchInputs(); } });
+
+// Multi-touch controller with thumb-slide support across each pad
+const _touchBtns = [...document.querySelectorAll('#touch-controls [data-action]')];
+function _clearTouchInputs() {
+  _touchHeld.clear();
+  for (const btn of _touchBtns) btn.classList.remove('active');
+}
+function _syncTouchState(event) {
+  if (!isTouchUI) { isTouchUI = true; resizeCanvas(); }
+  _unlockSound();
+  const next = new Set();
+  for (const t of event.touches) {
+    const el = document.elementFromPoint(t.clientX, t.clientY)?.closest?.('#touch-controls [data-action]');
+    if (el && !el.hidden) next.add(el.dataset.action);
+  }
+  for (const action of next) {
+    if (!_touchHeld.has(action)) { _touchPressed.add(action); _touchStepPressed.add(action); }
+  }
+  _touchHeld.clear();
+  for (const action of next) _touchHeld.add(action);
+  for (const btn of _touchBtns) btn.classList.toggle('active', _touchHeld.has(btn.dataset.action));
+}
+const _touchControlsEl = document.getElementById('touch-controls');
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+  _touchControlsEl.addEventListener(ev, event => {
+    event.preventDefault();
+    _syncTouchState(event);
+  }, { passive: false });
+}
+addEventListener('touchstart', () => {
+  _unlockSound();
+  if (!isTouchUI) { isTouchUI = true; resizeCanvas(); }
+}, { passive: true });
 
 const _clicks = new Set(), _stepClicks = new Set();
 const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
@@ -548,9 +678,18 @@ function build() {
 }
 
 function resized() {
-  // Always fit 14.5 vertical tiles cleanly, and at least 16 horizontal tiles on narrow screens
-  tilePx = Math.min(viewH / 14.4, viewW / 15.8);
-  groundScreenY = viewH - tilePx * 0.15;
+  // Always fit vertical tiles cleanly, with a dedicated touch dock on portrait smartphones
+  const playH = Math.max(240, viewH - touchDockH);
+  if (isTouchUI && touchDockH > 0) {
+    tilePx = Math.min(playH / 13.4, viewW / 11.2);
+    groundScreenY = playH - tilePx * 0.10;
+  } else if (isTouchUI) {
+    tilePx = Math.min(viewH / 13.2, viewW / 15.8);
+    groundScreenY = viewH - tilePx * 0.15;
+  } else {
+    tilePx = Math.min(viewH / 14.4, viewW / 15.8);
+    groundScreenY = viewH - tilePx * 0.15;
+  }
 }
 
 function reset() {
@@ -615,6 +754,7 @@ function reset() {
   $('coins').textContent = '00';
   $('timer').textContent = '400';
   $('power-pill').hidden = true;
+  $('btn-crouch').hidden = true;
 }
 
 function hurtPlayer() {
@@ -626,6 +766,7 @@ function hurtPlayer() {
     P.squashX = 1.26; P.squashY = 0.78;
     shake = 0.35;
     $('power-pill').hidden = true;
+    $('btn-crouch').hidden = true;
     spawnParticles(P.x, P.y + 0.7, C.aibboCyan, 16, 6);
     sound(360, 0.14, 'sawtooth', 160, 0.14);
     setTimeout(() => sound(240, 0.16, 'sawtooth', 120, 0.12), 100);
@@ -830,6 +971,7 @@ function update(dt) {
         if (!P.super) { P.super = true; P.height = 1.56; P.squashX = 0.8; P.squashY = 1.3; }
         addScore(1000, it.x, it.y + 0.9, 'SUPER! +1000', C.aibboLightCyan);
         $('power-pill').hidden = false;
+        $('btn-crouch').hidden = false;
         if (P.star <= 0) $('power-label').textContent = 'SUPER';
         playPowerUpSound();
         spawnParticles(P.x, P.y + 0.8, C.aibboCyan, 22, 6.5);
@@ -1941,14 +2083,54 @@ function drawEffects() {
 // =============================================================================
 $('best').textContent = best === null ? '—' : formatScore(best);
 
+const _SVG_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></svg>';
+const _SVG_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+const _SVG_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>';
+const _SVG_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+
+function _syncHudIcons() {
+  $('btn-mute').innerHTML = _muted ? _SVG_SOUND_OFF : _SVG_SOUND_ON;
+  $('btn-pause').innerHTML = state === 'paused' ? _SVG_PLAY : _SVG_PAUSE;
+}
+_syncHudIcons();
+
+$('btn-mute').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  _unlockSound();
+  _muted = !_muted;
+  saved.set('muted', _muted);
+  _syncHudIcons();
+});
+$('btn-pause').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  _unlockSound();
+  if (state === 'playing') { _clearTouchInputs(); show('paused'); }
+  else if (state === 'paused') show('playing');
+});
+$('btn-resume').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  _unlockSound();
+  if (state === 'paused') show('playing');
+});
+$('btn-restart').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  _unlockSound();
+  startRound();
+});
+
 function show(next) {
   state = next;
+  if (next !== 'playing') _clearTouchInputs();
+  document.body.classList.toggle('playing', next === 'playing');
+  document.body.classList.toggle('paused', next === 'paused');
   for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  _syncHudIcons();
 }
 
 function startRound() {
   reset();
   _stepPressed.clear();
+  _touchStepPressed.clear();
   _stepClicks.clear();
   show('playing');
   sound(440, 0.12, 'square', 880);
@@ -1973,7 +2155,7 @@ function frame(now) {
   const dt = Math.min(Math.max(0, (now - _lastTime) / 1000), 0.1);
   _lastTime = now;
 
-  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); _syncHudIcons(); }
   if (state === 'help') {
     if (_pressed.size) show(_helpFrom);
   } else if (wasPressed('help') && state !== 'playing') {
@@ -1996,12 +2178,14 @@ function frame(now) {
       update(STEP);
       _inStep = false;
       _stepPressed.clear();
+      _touchStepPressed.clear();
       _stepClicks.clear();
       _accumulator -= STEP;
     }
   }
-  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _touchStepPressed.clear(); _stepClicks.clear(); }
   _pressed.clear();
+  _touchPressed.clear();
   _clicks.clear();
 
   draw(dt);
