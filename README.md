@@ -4,6 +4,8 @@ Run, jump, and stomp through **World 1-1** as **Aïbbo** to reach the fortress f
 
 Built as a single self-contained HTML5 Canvas file for [Omarchy](https://omarchy.org) **Game Vibes** — zero external dependencies, synthesized Web Audio sound effects, and automatic dark/light desktop theme adaptation.
 
+**[Play Aïbbo 1-1 online →](https://philippe-nougaillon.github.io/omarchy-aibbo-1-1-game/)**
+
 ![Aïbbo 1-1 Title Screen](screenshots/title.png)
 
 ## Screenshots
@@ -47,6 +49,15 @@ Every color in the sky, terrain, blocks, and Aïbbo's shell derives from the act
 
 ## Installing & Playing
 
+### Play in the Browser
+Play directly on GitHub Pages: **[philippe-nougaillon.github.io/omarchy-aibbo-1-1-game](https://philippe-nougaillon.github.io/omarchy-aibbo-1-1-game/)**
+
+Or open [`index.html`](index.html) locally in any modern web browser.
+
+Optional URL hash parameters:
+- `#seed=1` — Deterministic random seed for reproducible runs.
+- `#palette={...}` — JSON color palette override (`mode`, `background`, `foreground`, `accent`, etc.).
+
 ### Install on Omarchy
 Install from the Omarchy menu (**Install → Gaming → Game Vibes**) or via the CLI:
 
@@ -59,13 +70,6 @@ Then launch **Game Vibes** from the app launcher (`Super + Space`) and select **
 ```bash
 omarchy-games-vibes-launch aibbo-1-1
 ```
-
-### Directly in a Browser
-Open [`index.html`](index.html) directly in any modern web browser.
-
-Optional URL hash parameters:
-- `#seed=1` — Deterministic random seed for reproducible runs.
-- `#palette={...}` — JSON color palette override (`mode`, `background`, `foreground`, `accent`, etc.).
 
 ## Files
 
