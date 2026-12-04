@@ -33,7 +33,8 @@ Every color in the sky, terrain, blocks, and Aïbbo's shell derives from the act
 - **Enemies & Combos** — Stomp Goombas and Koopas, kick Koopa shells to clear rows of enemies, and chain stomp combos (`100` → `200` → `400` → `800` → `1000`).
 - **Synthesized Audio & High Scores** — Procedural Web Audio sound effects and fanfares, plus automatic local best-score tracking.
 - **Smartphone & Touch Ready** — Automatic multi-touch on-screen controls (`◀` `▶`, `RUN`, `JUMP`, `▼`, pause, and mute) with thumb-slide support and responsive portrait/landscape framing.
-- **Zero Dependencies** — Everything lives in [`index.html`](index.html), so it plays completely offline.
+- **Installable PWA & Offline Play** — Includes a web app manifest, maskable/iOS app icons, and service worker caching so you can install it to your home screen or desktop and play offline.
+- **Zero Dependencies** — Pure HTML5 Canvas and synthesized Web Audio with no external libraries or CDNs.
 
 ## Controls
 
@@ -52,8 +53,12 @@ On touchscreens (smartphones & tablets), multi-touch on-screen buttons (`◀` `�
 
 ## Installing & Playing
 
-### Play in the Browser
+### Play in the Browser or Install as a PWA
 Play directly on GitHub Pages: **[philippe-nougaillon.github.io/omarchy-aibbo-1-1-game](https://philippe-nougaillon.github.io/omarchy-aibbo-1-1-game/)**
+
+To install **Aïbbo 1-1** as an offline-capable app:
+- **Android / Desktop (Chrome, Edge, Brave)** — Tap **Install App** on the title screen or use the browser's install button.
+- **iOS / iPadOS (Safari)** — Tap **Share → Add to Home Screen**.
 
 Or open [`index.html`](index.html) locally in any modern web browser.
 
@@ -77,5 +82,8 @@ omarchy-games-vibes-launch aibbo-1-1
 ## Files
 
 - [`index.html`](index.html) — Complete game (canvas renderer, physics, level data, Web Audio, UI)
+- [`manifest.webmanifest`](manifest.webmanifest) — PWA web app manifest
+- [`sw.js`](sw.js) — Service worker for offline caching
 - [`icon.svg`](icon.svg) — 256×256 Game Vibes launcher icon
-- [`screenshots/`](screenshots/) — Game screenshots used in this README
+- [`icons/`](icons/) — PNG, maskable, and Apple touch icons for PWA installation
+- [`screenshots/`](screenshots/) — Game screenshots used in this README & PWA install prompt

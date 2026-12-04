@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aïbbo 1-1">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Aïbbo 1-1">
 <meta name="theme-color" content="#1a1b26">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <title>Aïbbo 1-1</title>
 <meta name="description" content="Run, jump, and stomp through World 1-1 as Aïbbo">
 <style>
@@ -31,6 +37,7 @@
   .screen p { margin: 8px 0; font-size: clamp(14px, 2.8vw, 18px); line-height: 1.4; }
   .screen .btn { margin: 12px 6px 2px; padding: 10px 22px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, var(--background)); color: var(--foreground); font: inherit; font-weight: 700; font-size: clamp(14px, 2.8vw, 17px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .screen .btn:active { transform: scale(0.95); background: color-mix(in srgb, var(--accent) 34%, var(--background)); }
+  .screen .btn[hidden] { display: none; }
   .key { color: var(--accent); font-weight: 700; }
   .dim { color: color-mix(in srgb, var(--foreground) 58%, var(--background)); }
   .touch-only { display: none; }
@@ -120,6 +127,7 @@
   <p class="dim desktop-only">Press <span class="key">Space</span> to start · ? for all controls</p>
   <p class="dim touch-only">Use on-screen buttons to run, sprint, and jump</p>
   <p class="touch-only"><span class="key">Tap anywhere</span> to start</p>
+  <button id="btn-install" class="btn" type="button" hidden>Install App</button>
 </div></div>
 
 <div id="paused" class="screen"><div>
@@ -2198,6 +2206,37 @@ build();
 resizeCanvas();
 reset();
 requestAnimationFrame(frame);
+
+// PWA service worker registration & install prompt (active over HTTPS / localhost)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '[::1]')) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+let _installPrompt = null;
+const _installBtn = $('btn-install');
+const _isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  if (_isStandalone()) return;
+  _installPrompt = event;
+  if (_installBtn) _installBtn.hidden = false;
+});
+_installBtn?.addEventListener('pointerdown', e => e.stopPropagation());
+_installBtn?.addEventListener('click', async e => {
+  e.stopPropagation();
+  if (!_installPrompt) return;
+  const prompt = _installPrompt;
+  _installPrompt = null;
+  _installBtn.hidden = true;
+  prompt.prompt();
+  try { await prompt.userChoice; } catch {}
+});
+addEventListener('appinstalled', () => {
+  _installPrompt = null;
+  if (_installBtn) _installBtn.hidden = true;
+});
 </script>
 </body>
 </html>
