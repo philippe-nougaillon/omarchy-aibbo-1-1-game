@@ -1,0 +1,2019 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aïbbo 1-1</title>
+<meta name="description" content="Run, jump, and stomp through World 1-1 as Aïbbo">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; inset: 14px 20px auto 20px; display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 17px; font-weight: 700; pointer-events: none; z-index: 2; }
+  #hud .hud-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #hud .pill { padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--background) 78%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent); backdrop-filter: blur(4px); }
+  #hud .accent { color: var(--accent); }
+  #hud .gold { color: var(--yellow); }
+  #hud .cyan { color: var(--cyan); }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; z-index: 5; background: color-mix(in srgb, var(--background) 42%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 28px 44px; border-radius: 16px; background: color-mix(in srgb, var(--background) 90%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28); max-width: 90vw; }
+  .screen button, .screen [data-click] { pointer-events: auto; }
+  .screen h1 { margin: 0 0 14px; font-size: 58px; letter-spacing: 4px; color: var(--accent); }
+  .screen p { margin: 8px 0; font-size: 18px; }
+  .key { color: var(--accent); font-weight: 700; }
+  .dim { color: color-mix(in srgb, var(--foreground) 58%, var(--background)); }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-group">
+    <span class="pill">SCORE <span id="score" class="accent">0</span></span>
+    <span class="pill">COINS <span id="coins" class="gold">00</span></span>
+    <span class="pill" id="power-pill" hidden><span id="power-label" class="cyan">SUPER</span></span>
+  </div>
+  <div class="hud-group">
+    <span class="pill">WORLD <span class="accent">1-1</span></span>
+    <span class="pill">TIME <span id="timer">400</span></span>
+    <span class="pill dim">BEST <span id="best">—</span></span>
+  </div>
+</div>
+
+<div id="title" class="screen show"><div>
+  <h1>AÏBBO 1-1</h1>
+  <p>Run, jump, and stomp through World 1-1 to reach the fortress flagpole.</p>
+  <p><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move · <span class="key">Space</span> / <span class="key">↑</span> jump · <span class="key">Shift</span> sprint</p>
+  <p class="dim">Press <span class="key">Space</span> to start · ? for all controls</p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1>PAUSED</h1>
+  <p>Press <span class="key">Esc</span> to resume</p>
+  <p class="leave">Press <span class="key">Q</span> to go back to Game Vibes</p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title">GAME OVER</h1>
+  <p id="over-detail"></p>
+  <p id="over-best" class="key"></p>
+  <p>Press <span class="key">Space</span> to play again</p>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1>CONTROLS</h1>
+  <table>
+    <tr><td class="key">← → / A D</td><td>Run left / right</td></tr>
+    <tr><td class="key">Space / ↑ / W</td><td>Jump (hold for higher jump)</td></tr>
+    <tr><td class="key">Shift / X</td><td>Sprint fast</td></tr>
+    <tr><td class="key">↓ / S</td><td>Crouch (when Super Aïbbo)</td></tr>
+    <tr><td class="key">Esc / P</td><td>Pause, resume, back to all games</td></tr>
+    <tr><td class="key">M</td><td>Sound on or off</td></tr>
+    <tr><td class="key">?</td><td>This help</td></tr>
+  </table>
+  <p class="dim">Press any key to close</p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS
+// =============================================================================
+const NAME = 'aibbo-1-1';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher';
+const formatScore = value => Math.floor(value).toLocaleString();
+const KEY_REPEAT = false;
+
+// =============================================================================
+// THE FRAME, PART ONE: theme, storage, seeded RNG, 2D canvas, input, audio
+// =============================================================================
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+const _light = PALETTE.mode === 'light';
+
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let viewW = innerWidth, viewH = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+
+function resizeCanvas() {
+  viewW = innerWidth;
+  viewH = innerHeight;
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(viewW * dpr));
+  canvas.height = Math.max(1, Math.round(viewH * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (typeof resized === 'function') resized();
+}
+addEventListener('resize', resizeCanvas);
+
+const ACTIONS = {
+  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
+  jump: ['Space', 'ArrowUp', 'KeyW', 'KeyZ'],
+  run: ['ShiftLeft', 'ShiftRight', 'KeyX'],
+  action: ['Space', 'Enter'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'],
+};
+const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+const isHeld = action => ACTIONS[action].some(code => _held.has(code));
+const wasPressed = action => ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
+addEventListener('keydown', event => {
+  if (Object.values(ACTIONS).flat().includes(event.code)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(event.code));
+  if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(event.code); _stepPressed.add(event.code); }
+  _held.add(event.code);
+  _unlockSound();
+});
+addEventListener('keyup', event => _held.delete(event.code));
+addEventListener('blur', () => _held.clear());
+
+const _clicks = new Set(), _stepClicks = new Set();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+canvas.addEventListener('pointerdown', event => { _clicks.add(event.button); _stepClicks.add(event.button); _unlockSound(); });
+canvas.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });
+
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.13) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+function noise(seconds = 0.15, volume = 0.18, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.start(t);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// =============================================================================
+// THE GAME — Aïbbo 1-1 (2D World 1-1 platformer starring Aïbbo)
+// =============================================================================
+const LEVEL_W = 212;
+const LEVEL_H = 15;
+const GRAVITY_HOLD = 26;
+const GRAVITY_FALL = 56;
+const MAX_FALL = -22;
+const WALK_MAX = 7.6;
+const RUN_MAX = 11.2;
+const JUMP_WALK = 15.5;
+const JUMP_RUN = 16.6;
+const FLAG_X = 198;
+const CASTLE_DOOR_X = 204.5;
+
+// --- Theme Color Mixing Helpers (every color derived from PALETTE) ---
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function mixHex(a, b, t) {
+  const ca = hexToRgb(a), cb = hexToRgb(b);
+  const r = Math.round(ca[0] + (cb[0] - ca[0]) * t);
+  const g = Math.round(ca[1] + (cb[1] - ca[1]) * t);
+  const bl = Math.round(ca[2] + (cb[2] - ca[2]) * t);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1)}`;
+}
+function rgba(hex, alpha) {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const damp = (a, b, lambda, dt) => a + (b - a) * (1 - Math.exp(-lambda * dt));
+
+const C = {
+  skyTop: _light ? mixHex(PALETTE.blue, PALETTE.background, 0.56) : mixHex(PALETTE.background, '#000000', 0.14),
+  skyMid: _light ? mixHex(PALETTE.cyan, PALETTE.background, 0.72) : mixHex(PALETTE.background, PALETTE.blue, 0.10),
+  skyBot: _light ? mixHex(PALETTE.background, PALETTE.yellow, 0.08) : mixHex(PALETTE.background, PALETTE.blue, 0.22),
+  ground: mixHex(mixHex(PALETTE.orange, PALETTE.red, 0.30), '#000000', _light ? 0.16 : 0.10),
+  groundHi: mixHex(PALETTE.orange, '#ffffff', 0.26),
+  groundDark: mixHex(PALETTE.orange, '#000000', 0.52),
+  grass: mixHex(PALETTE.green, '#000000', _light ? 0.10 : 0.04),
+  grassHi: mixHex(PALETTE.green, '#ffffff', 0.30),
+  grassDark: mixHex(PALETTE.green, '#000000', 0.36),
+  brick: mixHex(mixHex(PALETTE.orange, PALETTE.red, 0.36), '#000000', _light ? 0.14 : 0.06),
+  brickHi: mixHex(PALETTE.orange, '#ffffff', 0.28),
+  brickLo: mixHex(PALETTE.red, '#000000', 0.38),
+  mortar: mixHex(PALETTE.background, '#000000', _light ? 0.72 : 0.58),
+  qFill: mixHex(PALETTE.yellow, PALETTE.orange, 0.08),
+  qHi: mixHex(PALETTE.yellow, '#ffffff', 0.50),
+  qDark: mixHex(PALETTE.orange, '#000000', 0.48),
+  used: mixHex(mixHex(PALETTE.muted, PALETTE.orange, 0.24), '#000000', 0.22),
+  usedDark: mixHex(PALETTE.muted, '#000000', 0.48),
+  stone: mixHex(mixHex(PALETTE.orange, PALETTE.muted, 0.44), '#000000', _light ? 0.12 : 0.05),
+  stoneHi: mixHex(PALETTE.foreground, '#ffffff', 0.40),
+  stoneLo: mixHex(PALETTE.muted, '#000000', 0.46),
+  pipe: mixHex(mixHex(PALETTE.green, PALETTE.cyan, 0.10), '#000000', _light ? 0.10 : 0.02),
+  pipeHi: mixHex(PALETTE.green, '#ffffff', 0.48),
+  pipeDark: mixHex(PALETTE.green, '#000000', 0.42),
+  pipeOutline: mixHex(PALETTE.green, '#000000', 0.65),
+  hillFar: mixHex(PALETTE.blue, PALETTE.background, _light ? 0.72 : 0.76),
+  hill: mixHex(PALETTE.green, PALETTE.background, _light ? 0.25 : 0.42),
+  hillSpot: mixHex(PALETTE.green, '#000000', _light ? 0.28 : 0.52),
+  bush: mixHex(PALETTE.green, PALETTE.yellow, 0.14),
+  bushDark: mixHex(PALETTE.green, '#000000', 0.28),
+  cloud: mixHex(PALETTE.foreground, '#ffffff', _light ? 0.90 : 0.72),
+  cloudShade: mixHex(PALETTE.blue, PALETTE.background, _light ? 0.66 : 0.50),
+  coin: mixHex(PALETTE.yellow, '#ffffff', 0.10),
+  coinHi: mixHex(PALETTE.yellow, '#ffffff', 0.58),
+  coinDark: mixHex(PALETTE.orange, '#000000', 0.35),
+  goombaCap: mixHex(mixHex(PALETTE.orange, PALETTE.red, 0.42), '#000000', 0.20),
+  goombaBody: mixHex(PALETTE.yellow, '#ffffff', 0.45),
+  koopaShell: mixHex(PALETTE.green, PALETTE.cyan, 0.06),
+  koopaBody: mixHex(PALETTE.yellow, '#ffffff', 0.22),
+  castleDoor: mixHex(PALETTE.background, '#000000', 0.85),
+  pole: mixHex(PALETTE.foreground, '#ffffff', 0.65),
+  // Aïbbo's signature palette (derived from PALETTE to match aibbo-hello.svg in every theme!)
+  aibboPurple: mixHex(mixHex(PALETTE.magenta, PALETTE.blue, 0.10), '#000000', _light ? 0.22 : 0.14),
+  aibboDarkPurple: mixHex(PALETTE.magenta, '#000000', _light ? 0.48 : 0.40),
+  aibboCyan: mixHex(PALETTE.cyan, '#ffffff', _light ? 0.06 : 0.28),
+  aibboLightCyan: mixHex(PALETTE.cyan, '#ffffff', 0.62),
+  aibboShell: mixHex(PALETTE.foreground, '#ffffff', 0.88),
+  aibboVisor: mixHex(PALETTE.background, '#000000', _light ? 0.84 : 0.54),
+  aibboBlush: mixHex(PALETTE.red, PALETTE.magenta, 0.38),
+  powerCap: mixHex(PALETTE.red, PALETTE.magenta, 0.18),
+};
+
+// --- World & Simulation State ---
+let tiles = [], blockLoot = new Map(), multiLeft = new Map(), bumpedTiles = [];
+let enemies = [], items = [], popCoins = [], rubble = [], particles = [], floatPops = [];
+let pipes = [], bgStars = [];
+let P = {};
+let camX = 0, tilePx = 48, groundScreenY = 600;
+let coins = 0, timeLeft = 400, animTime = 0, blinkTimer = 2.2;
+let finishPhase = null; // null | 'slide' | 'walk' | 'wave' | 'dead'
+let finishTimer = 0, flagY = 10.6, castleFlagY = 4.6, goalSparkTimer = 0;
+let stompCombo = 0;
+
+// --- World 1-1 Level Layout ---
+function buildLevelData() {
+  tiles = Array.from({ length: LEVEL_H }, () => Array(LEVEL_W).fill('.'));
+  blockLoot = new Map();
+  multiLeft = new Map();
+  pipes = [];
+
+  const set = (x, y, ch, loot = null) => {
+    if (x < 0 || x >= LEVEL_W || y < 0 || y >= LEVEL_H) return;
+    tiles[y][x] = ch;
+    if (loot) blockLoot.set(`${x},${y}`, loot);
+  };
+  const fillGround = (x0, x1) => { for (let x = x0; x <= x1; x++) set(x, 0, 'G'); };
+  const addPipe = (x, h) => {
+    pipes.push({ x, h });
+    for (let y = 1; y <= h; y++) { set(x, y, 'P'); set(x + 1, y, 'P'); }
+  };
+  const addStairsUp = (x0, h) => {
+    for (let i = 0; i < h; i++) for (let y = 1; y <= i + 1; y++) set(x0 + i, y, 'S');
+  };
+  const addStairsDown = (x0, h) => {
+    for (let i = 0; i < h; i++) for (let y = 1; y <= h - i; y++) set(x0 + i, y, 'S');
+  };
+
+  // Authentic World 1-1 Ground & Pits
+  fillGround(0, 68);
+  // Pit 1: x = 69..70
+  fillGround(71, 85);
+  // Pit 2: x = 86..88
+  fillGround(89, 152);
+  // Pit 3: x = 153..154
+  fillGround(155, LEVEL_W - 1);
+
+  // Section 1: Opening iconic blocks
+  set(16, 4, 'Q', 'coin');
+  set(20, 4, 'B');
+  set(21, 4, 'Q', 'power');
+  set(22, 4, 'B');
+  set(23, 4, 'Q', 'coin');
+  set(24, 4, 'B');
+  set(22, 8, 'Q', 'coin');
+
+  // Section 2: Four iconic pipes
+  addPipe(28, 2);
+  addPipe(38, 3);
+  addPipe(46, 4);
+  addPipe(57, 4);
+  // Classic hidden bonus block at x=64
+  set(64, 5, 'H', 'power');
+
+  // Section 3: First pit, Power-Up row, 8-brick skyway & Pit 2
+  set(77, 4, 'B');
+  set(78, 4, 'Q', 'power');
+  set(79, 4, 'B');
+  for (let x = 80; x <= 87; x++) set(x, 8, 'B');
+  for (let x = 91; x <= 93; x++) set(x, 8, 'B');
+  set(94, 8, 'Q', 'coin');
+  set(94, 4, 'B', 'multi');
+  multiLeft.set('94,4', 6);
+
+  // Section 4: Star brick, triangle ? blocks & double-deck bricks
+  set(100, 4, 'B');
+  set(101, 4, 'B', 'star');
+  set(106, 4, 'Q', 'coin');
+  set(109, 4, 'Q', 'coin');
+  set(109, 8, 'Q', 'power');
+  set(112, 4, 'Q', 'coin');
+  set(118, 4, 'B');
+  for (let x = 121; x <= 123; x++) set(x, 8, 'B');
+  set(128, 8, 'B'); set(129, 8, 'Q', 'coin'); set(130, 8, 'Q', 'coin'); set(131, 8, 'B');
+  set(129, 4, 'B'); set(130, 4, 'B');
+
+  // Section 5: Twin pyramids & Pit 3
+  addStairsUp(134, 4);
+  addStairsDown(140, 4);
+  addStairsUp(148, 4);
+  for (let y = 1; y <= 4; y++) set(152, y, 'S');
+  // Pit 3 at x = 153..154
+  addStairsDown(155, 4);
+
+  // Section 6: Final pipe run & brick corridor
+  addPipe(163, 2);
+  set(168, 4, 'B'); set(169, 4, 'B'); set(170, 4, 'Q', 'coin'); set(171, 4, 'B');
+  addPipe(179, 2);
+
+  // Section 7: Grand 8-step Staircase & Flagpole pedestal
+  addStairsUp(181, 8);
+  for (let y = 1; y <= 8; y++) set(189, y, 'S');
+  set(FLAG_X, 1, 'S');
+}
+
+// --- Effects & Scoring Helpers ---
+function spawnParticles(x, y, color, count = 12, speed = 5.5) {
+  for (let i = 0; i < count; i++) {
+    const ang = random() * Math.PI * 2;
+    const sp = speed * (0.35 + random() * 0.85);
+    particles.push({
+      x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp + 2.2,
+      size: 0.08 + random() * 0.10, color,
+      life: 0.35 + random() * 0.35, maxLife: 0.65,
+    });
+  }
+}
+
+function spawnRubble(x, y) {
+  for (const [vx, vy] of [[-3.3, 9.8], [3.3, 9.8], [-2.1, 6.8], [2.1, 6.8]]) {
+    rubble.push({
+      x: x + (vx > 0 ? 0.22 : -0.22),
+      y: y + (vy > 8 ? 0.22 : -0.22),
+      vx, vy, rot: 0, vrot: vx * 3.2, life: 1.2,
+    });
+  }
+}
+
+function spawnFloatText(x, y, text, color = C.coinHi) {
+  floatPops.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+}
+
+function addScore(pts, x, y, label = null, color = C.coinHi) {
+  score += pts;
+  if (x !== undefined) spawnFloatText(x, y, label ?? `+${pts}`, color);
+}
+
+function collectCoin(x, y) {
+  coins++;
+  $('coins').textContent = String(coins).padStart(2, '0');
+  addScore(200, x, y);
+  sound(988, 0.07, 'square', 988, 0.11);
+  setTimeout(() => sound(1319, 0.16, 'square', 1319, 0.10), 65);
+  spawnParticles(x, y, C.coin, 10, 4.5);
+}
+
+function spawnItem(type, x, y) {
+  items.push({
+    type, x, y, vx: type === 'coin' ? 0 : 3.2, vy: 0,
+    emerging: type !== 'coin' ? 0.45 : 0, startY: y, alive: true,
+  });
+}
+
+// --- Tile Collision & Block Bumping ---
+function isSolidTile(tx, ty) {
+  if (tx < 0 || tx >= LEVEL_W) return true;
+  if (ty < 0 || ty >= LEVEL_H) return false;
+  const ch = tiles[ty][tx];
+  return ch !== '.' && ch !== 'H';
+}
+
+function getBumpOffset(tx, ty) {
+  for (const b of bumpedTiles) {
+    if (b.tx === tx && b.ty === ty) return Math.sin((b.t / 0.17) * Math.PI) * 0.28;
+  }
+  return 0;
+}
+
+function bumpBlock(tx, ty) {
+  const ch = tiles[ty]?.[tx];
+  if (!ch || ch === '.' || ch === 'G' || ch === 'P' || ch === 'S') return;
+
+  // Defeat any enemy standing right on top of this bumped block!
+  for (const e of enemies) {
+    if (!e.alive || e.squished) continue;
+    if (Math.abs(e.x - (tx + 0.5)) < 0.85 && Math.abs(e.y - (ty + 1)) < 0.35) {
+      e.alive = false;
+      addScore(100, e.x, e.y + 0.8);
+      spawnParticles(e.x, e.y + 0.4, C.goombaCap, 12, 5.5);
+      sound(520, 0.12, 'triangle', 180, 0.14);
+    }
+  }
+
+  if (ch === 'U') {
+    sound(150, 0.06, 'triangle', 110, 0.12);
+    return;
+  }
+
+  const key = `${tx},${ty}`;
+  const loot = blockLoot.get(key);
+
+  if (ch === 'Q' || ch === 'H') {
+    tiles[ty][tx] = 'U';
+    bumpedTiles.push({ tx, ty, t: 0 });
+    if (loot === 'power') {
+      spawnItem('power', tx + 0.5, ty + 0.15);
+      sound(330, 0.08, 'square', 520, 0.12);
+      setTimeout(() => sound(520, 0.12, 'square', 784, 0.11), 75);
+    } else if (loot === 'star') {
+      spawnItem('star', tx + 0.5, ty + 0.15);
+      sound(440, 0.09, 'square', 880, 0.12);
+    } else {
+      popCoins.push({ x: tx + 0.5, y: ty + 1.1, vy: 11.5, life: 0.52 });
+      collectCoin(tx + 0.5, ty + 1.6);
+    }
+    return;
+  }
+
+  if (ch === 'B') {
+    if (loot === 'star') {
+      blockLoot.delete(key);
+      tiles[ty][tx] = 'U';
+      bumpedTiles.push({ tx, ty, t: 0 });
+      spawnItem('star', tx + 0.5, ty + 0.15);
+      sound(440, 0.09, 'square', 880, 0.12);
+      return;
+    }
+    if (loot === 'multi') {
+      const rem = (multiLeft.get(key) ?? 1) - 1;
+      multiLeft.set(key, rem);
+      popCoins.push({ x: tx + 0.5, y: ty + 1.1, vy: 11.5, life: 0.52 });
+      collectCoin(tx + 0.5, ty + 1.6);
+      bumpedTiles.push({ tx, ty, t: 0 });
+      if (rem <= 0) { blockLoot.delete(key); tiles[ty][tx] = 'U'; }
+      return;
+    }
+    if (P.super) {
+      tiles[ty][tx] = '.';
+      addScore(50, tx + 0.5, ty + 0.7);
+      spawnRubble(tx + 0.5, ty + 0.5);
+      spawnParticles(tx + 0.5, ty + 0.5, C.brick, 14, 6);
+      noise(0.14, 0.22, 1400);
+      sound(180, 0.09, 'sawtooth', 75, 0.11);
+      shake = Math.max(shake, 0.16);
+    } else {
+      bumpedTiles.push({ tx, ty, t: 0 });
+      sound(170, 0.07, 'triangle', 110, 0.13);
+      noise(0.05, 0.09, 700);
+    }
+  }
+}
+
+// --- Sound Fanfares ---
+function playPowerUpSound() {
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => sound(f, 0.09, 'square', f * 1.05, 0.10), i * 55));
+}
+function playDeathSound() {
+  [494, 466, 440, 392, 330].forEach((f, i) => setTimeout(() => sound(f, 0.13, 'square', f * 0.92, 0.12), i * 90));
+}
+function playWinSound() {
+  [523, 659, 784, 1046, 784, 1046, 1319].forEach((f, i) => setTimeout(() => sound(f, i === 6 ? 0.36 : 0.11, 'square', f, 0.11), i * 105));
+}
+
+// --- Lifecycle ---
+function build() {
+  bgStars = [];
+  for (let i = 0; i < 95; i++) {
+    bgStars.push({ x: (i * 2.71) % 210, y: 4.5 + ((i * 7.39) % 9.5), r: 1 + (i % 2) * 0.9, phase: i * 1.1 });
+  }
+}
+
+function resized() {
+  // Always fit 14.5 vertical tiles cleanly, and at least 16 horizontal tiles on narrow screens
+  tilePx = Math.min(viewH / 14.4, viewW / 15.8);
+  groundScreenY = viewH - tilePx * 0.15;
+}
+
+function reset() {
+  buildLevelData();
+  bumpedTiles = [];
+  popCoins = [];
+  rubble = [];
+  particles = [];
+  floatPops = [];
+  items = [];
+
+  // Classic World 1-1 enemy roster
+  const enemySpecs = [
+    ['goomba', 22, 1],
+    ['goomba', 40, 1],
+    ['goomba', 51, 1], ['goomba', 52.7, 1],
+    ['goomba', 80.5, 9], ['goomba', 82.3, 9],
+    ['goomba', 97, 1], ['goomba', 98.7, 1],
+    ['koopa', 107, 1],
+    ['goomba', 114, 1], ['goomba', 115.7, 1],
+    ['goomba', 124, 1], ['goomba', 125.7, 1],
+    ['goomba', 128.5, 1], ['goomba', 130.2, 1],
+    ['goomba', 174, 1], ['goomba', 175.7, 1],
+  ];
+  enemies = enemySpecs.map(([kind, ex, ey]) => ({
+    kind, x: ex, y: ey, vx: -2.2, vy: 0,
+    active: false, alive: true, squished: 0,
+    shell: false, shellMoving: false, onGround: false,
+  }));
+
+  // Guiding bonus coin arcs over key jumps
+  const coinArcs = [
+    [34, 4.2], [35, 4.7], [36, 4.2],
+    [69.5, 4.2], [70.5, 4.2],
+    [86.5, 4.5], [87.5, 5.0], [88.5, 4.5],
+    [138.2, 6.2], [139.2, 6.2],
+    [153.5, 6.6], [154.5, 6.6],
+    [188.5, 10.6], [190.5, 11.2], [192.5, 11.4],
+  ];
+  for (const [cx, cy] of coinArcs) spawnItem('coin', cx, cy);
+
+  P = {
+    x: 4.0, y: 1.0, vx: 0, vy: 0, facing: 1,
+    onGround: true, coyote: 0, jumpBuf: 0,
+    super: false, crouch: false,
+    invuln: 0, star: 0, idleTime: 0, runPhase: 0,
+    squashX: 1, squashY: 1, visualScale: 1,
+    antLean: 0,
+    halfW: 0.36, height: 1.24,
+  };
+
+  score = 0;
+  coins = 0;
+  timeLeft = 400;
+  stompCombo = 0;
+  finishPhase = null;
+  finishTimer = 0;
+  flagY = 10.6;
+  castleFlagY = 4.6;
+  camX = 0;
+
+  $('coins').textContent = '00';
+  $('timer').textContent = '400';
+  $('power-pill').hidden = true;
+}
+
+function hurtPlayer() {
+  if (P.invuln > 0 || P.star > 0 || finishPhase) return;
+  if (P.super) {
+    P.super = false;
+    P.invuln = 2.0;
+    P.height = 1.24;
+    P.squashX = 1.26; P.squashY = 0.78;
+    shake = 0.35;
+    $('power-pill').hidden = true;
+    spawnParticles(P.x, P.y + 0.7, C.aibboCyan, 16, 6);
+    sound(360, 0.14, 'sawtooth', 160, 0.14);
+    setTimeout(() => sound(240, 0.16, 'sawtooth', 120, 0.12), 100);
+  } else {
+    killPlayer('Bumped into an enemy!');
+  }
+}
+
+function killPlayer(reason) {
+  if (finishPhase) return;
+  finishPhase = 'dead';
+  finishTimer = 1.35;
+  P.vy = 13.5;
+  P.vx = 0;
+  P.deathReason = reason;
+  shake = 0.45;
+  playDeathSound();
+  spawnParticles(P.x, P.y + 0.6, C.aibboPurple, 18, 6.5);
+}
+
+function update(dt) {
+  if (finishPhase === 'dead') {
+    P.vy -= 36 * dt;
+    P.y += P.vy * dt;
+    finishTimer -= dt;
+    if (finishTimer <= 0) {
+      endRound(false, { detail: `${P.deathReason} · Score ${formatScore(score)}` });
+    }
+    return;
+  }
+
+  if (finishPhase === 'slide' || finishPhase === 'walk' || finishPhase === 'wave') {
+    updateFinishSequence(dt);
+    return;
+  }
+
+  // Timer
+  timeLeft = Math.max(0, timeLeft - dt * 1.25);
+  $('timer').textContent = String(Math.ceil(timeLeft));
+  if (timeLeft <= 0) return killPlayer('Time ran out!');
+
+  if (P.invuln > 0) P.invuln = Math.max(0, P.invuln - dt);
+  if (P.star > 0) {
+    P.star = Math.max(0, P.star - dt);
+    if (P.star <= 0) {
+      $('power-pill').hidden = !P.super;
+      $('power-label').textContent = 'SUPER';
+    }
+  }
+
+  // Movement input
+  const move = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
+  const sprinting = isHeld('run');
+  P.crouch = P.super && P.onGround && isHeld('down');
+  P.height = P.super ? (P.crouch ? 1.06 : 1.56) : 1.24;
+
+  const maxSpeed = sprinting ? RUN_MAX : WALK_MAX;
+  if (move !== 0 && !P.crouch) {
+    const reversing = P.vx !== 0 && Math.sign(move) !== Math.sign(P.vx);
+    const accel = P.onGround ? (reversing ? 74 : (sprinting ? 48 : 38)) : 28;
+    P.vx += move * accel * dt;
+    if (Math.abs(P.vx) > maxSpeed) P.vx = damp(P.vx, move * maxSpeed, 10, dt);
+    P.facing = move;
+    P.idleTime = 0;
+    if (P.onGround && reversing && Math.abs(P.vx) > 4.5 && random() < 0.25) {
+      spawnParticles(P.x, P.y + 0.08, C.cloud, 2, 2.2);
+    }
+  } else {
+    const decel = P.onGround ? 42 : 10;
+    if (Math.abs(P.vx) <= decel * dt) P.vx = 0;
+    else P.vx -= Math.sign(P.vx) * decel * dt;
+    if (P.onGround && Math.abs(P.vx) < 0.1) P.idleTime += dt;
+  }
+
+  // Jump buffering & coyote time
+  if (wasPressed('jump')) P.jumpBuf = 0.13;
+  else P.jumpBuf = Math.max(0, P.jumpBuf - dt);
+
+  if (P.onGround) { P.coyote = 0.11; stompCombo = 0; }
+  else P.coyote = Math.max(0, P.coyote - dt);
+
+  if (P.jumpBuf > 0 && P.coyote > 0) {
+    const speedRatio = Math.min(1, Math.abs(P.vx) / RUN_MAX);
+    P.vy = JUMP_WALK + (JUMP_RUN - JUMP_WALK) * speedRatio;
+    P.onGround = false;
+    P.coyote = 0;
+    P.jumpBuf = 0;
+    P.idleTime = 0;
+    P.squashX = 0.80; P.squashY = 1.24;
+    sound(P.super ? 290 : 360, 0.14, 'square', P.super ? 620 : 760, 0.11);
+    spawnParticles(P.x, P.y + 0.06, C.cloud, 5, 2.4);
+  }
+
+  // Variable jump height gravity
+  const grav = (P.vy > 0 && isHeld('jump')) ? GRAVITY_HOLD : GRAVITY_FALL;
+  P.vy = Math.max(MAX_FALL, P.vy - grav * dt);
+
+  // Horizontal movement & tile collision
+  const prevBottom = P.y;
+  P.x += P.vx * dt;
+  if (P.x < 0.5) { P.x = 0.5; P.vx = Math.max(0, P.vx); }
+  const y0 = Math.floor(P.y + 0.06);
+  const y1 = Math.floor(P.y + P.height - 0.06);
+  if (P.vx > 0) {
+    const tx = Math.floor(P.x + P.halfW);
+    for (let ty = y0; ty <= y1; ty++) {
+      if (isSolidTile(tx, ty)) { P.x = tx - P.halfW - 0.001; P.vx = 0; break; }
+    }
+  } else if (P.vx < 0) {
+    const tx = Math.floor(P.x - P.halfW);
+    for (let ty = y0; ty <= y1; ty++) {
+      if (isSolidTile(tx, ty)) { P.x = tx + 1 + P.halfW + 0.001; P.vx = 0; break; }
+    }
+  }
+
+  // Vertical movement & tile collision
+  const wasGrounded = P.onGround;
+  P.onGround = false;
+  P.y += P.vy * dt;
+
+  if (P.vy <= 0) {
+    const ty = Math.floor(P.y);
+    const xL = Math.floor(P.x - P.halfW + 0.05);
+    const xR = Math.floor(P.x + P.halfW - 0.05);
+    let landed = false;
+    for (let tx = xL; tx <= xR; tx++) {
+      if (isSolidTile(tx, ty)) { landed = true; break; }
+    }
+    if (landed) {
+      P.y = ty + 1;
+      if (!wasGrounded && P.vy < -6) { P.squashX = 1.22; P.squashY = 0.80; }
+      P.vy = 0;
+      P.onGround = true;
+    }
+  } else {
+    const headY = P.y + P.height;
+    const ty = Math.floor(headY);
+    const xL = Math.floor(P.x - P.halfW + 0.06);
+    const xR = Math.floor(P.x + P.halfW - 0.06);
+    const hitTile = tx => isSolidTile(tx, ty) || (ty >= 0 && ty < LEVEL_H && tiles[ty][tx] === 'H');
+    const hitL = hitTile(xL), hitR = hitTile(xR);
+    if (hitL || hitR) {
+      if (hitL && !hitR && (xL + 1) - (P.x - P.halfW) < 0.20) {
+        P.x = xL + 1 + P.halfW + 0.01;
+      } else if (hitR && !hitL && (P.x + P.halfW) - xR < 0.20) {
+        P.x = xR - P.halfW - 0.01;
+      } else {
+        const hitX = (hitL && hitR) ? Math.floor(P.x) : (hitL ? xL : xR);
+        P.y = ty - P.height - 0.001;
+        P.vy = -1.2;
+        bumpBlock(hitX, ty);
+      }
+    }
+  }
+
+  // Pit check
+  if (P.y < -2.2) return killPlayer('Fell into a pit!');
+
+  // Flagpole grab! (Triggers whether leaping to the top of the pole or reaching the base pedestal)
+  if (P.x + P.halfW >= FLAG_X - 0.06) {
+    finishPhase = 'slide';
+    P.x = FLAG_X + 0.22;
+    P.vx = 0; P.vy = 0;
+    const grabH = clamp((P.y - 2) / 9, 0, 1);
+    const bonus = grabH > 0.88 ? 5000 : grabH > 0.65 ? 2000 : grabH > 0.4 ? 800 : grabH > 0.2 ? 400 : 100;
+    addScore(bonus, FLAG_X + 0.5, P.y + 1.4, `+${bonus}`);
+    sound(784, 0.55, 'triangle', 262, 0.13);
+    spawnParticles(FLAG_X + 0.5, P.y + 0.8, C.coin, 22, 7);
+    return;
+  }
+
+  // Items
+  for (const it of items) {
+    if (!it.alive) continue;
+    if (it.type === 'coin') {
+      if (Math.abs(P.x - it.x) < 0.75 && Math.abs((P.y + P.height * 0.5) - (it.y + 0.45)) < 0.88) {
+        it.alive = false;
+        collectCoin(it.x, it.y + 0.45);
+      }
+      continue;
+    }
+    if (it.emerging > 0) {
+      it.emerging -= dt;
+      it.y = it.startY + (1 - Math.max(0, it.emerging) / 0.45) * 0.9;
+      continue;
+    }
+    it.vy = Math.max(MAX_FALL, it.vy - 34 * dt);
+    it.x += it.vx * dt;
+    const txSide = Math.floor(it.x + Math.sign(it.vx) * 0.36);
+    if (isSolidTile(txSide, Math.floor(it.y + 0.3))) it.vx = -it.vx;
+    it.y += it.vy * dt;
+    const tyBot = Math.floor(it.y);
+    if (it.vy <= 0 && isSolidTile(Math.floor(it.x), tyBot)) {
+      it.y = tyBot + 1;
+      it.vy = it.type === 'star' ? 10.5 : 0;
+    }
+    if (it.y < -3) { it.alive = false; continue; }
+
+    if (Math.abs(P.x - it.x) < 0.78 && Math.abs((P.y + P.height * 0.5) - (it.y + 0.4)) < 0.92) {
+      it.alive = false;
+      if (it.type === 'power') {
+        if (!P.super) { P.super = true; P.height = 1.56; P.squashX = 0.8; P.squashY = 1.3; }
+        addScore(1000, it.x, it.y + 0.9, 'SUPER! +1000', C.aibboLightCyan);
+        $('power-pill').hidden = false;
+        if (P.star <= 0) $('power-label').textContent = 'SUPER';
+        playPowerUpSound();
+        spawnParticles(P.x, P.y + 0.8, C.aibboCyan, 22, 6.5);
+      } else if (it.type === 'star') {
+        P.star = 10.0;
+        addScore(1000, it.x, it.y + 0.9, 'STAR! +1000', C.coinHi);
+        $('power-pill').hidden = false;
+        $('power-label').textContent = 'STAR POWER';
+        playPowerUpSound();
+        spawnParticles(P.x, P.y + 0.8, C.coin, 26, 7.5);
+      }
+    }
+  }
+
+  // Enemies (activate at classic NES ~16.5-tile distance from player for authentic 1-1 pacing!)
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (e.squished > 0) {
+      e.squished -= dt;
+      if (e.squished <= 0) e.alive = false;
+      continue;
+    }
+    if (!e.active) {
+      if (e.x < P.x + 16.5) e.active = true;
+      else continue;
+    }
+
+    e.vy = Math.max(MAX_FALL, e.vy - 36 * dt);
+    e.x += e.vx * dt;
+    const hw = 0.38;
+    const sideTx = Math.floor(e.x + Math.sign(e.vx) * hw);
+    if (e.vx !== 0 && isSolidTile(sideTx, Math.floor(e.y + 0.25))) {
+      e.x = e.vx > 0 ? sideTx - hw - 0.01 : sideTx + 1 + hw + 0.01;
+      e.vx = -e.vx;
+      if (e.shellMoving) sound(240, 0.05, 'triangle', 140, 0.1);
+    }
+    e.y += e.vy * dt;
+    const tyBot = Math.floor(e.y);
+    if (e.vy <= 0 && (isSolidTile(Math.floor(e.x - 0.25), tyBot) || isSolidTile(Math.floor(e.x + 0.25), tyBot))) {
+      e.y = tyBot + 1;
+      e.vy = 0;
+      e.onGround = true;
+    } else {
+      e.onGround = false;
+    }
+    if (e.y < -3) { e.alive = false; continue; }
+
+    // Sliding shell knocks out enemies
+    if (e.shellMoving) {
+      for (const other of enemies) {
+        if (other === e || !other.alive || other.squished) continue;
+        if (Math.abs(e.x - other.x) < 0.75 && Math.abs(e.y - other.y) < 0.8) {
+          other.alive = false;
+          addScore(200, other.x, other.y + 0.8);
+          spawnParticles(other.x, other.y + 0.4, C.goombaCap, 14, 6);
+          sound(560, 0.1, 'square', 840, 0.12);
+        }
+      }
+    }
+
+    // Enemy bump turnaround
+    if (!e.shellMoving && e.vx !== 0) {
+      for (const other of enemies) {
+        if (other === e || !other.alive || other.squished || other.shellMoving) continue;
+        if (Math.abs(e.x - other.x) < 0.72 && Math.abs(e.y - other.y) < 0.5) {
+          if (Math.sign(e.vx) === Math.sign(other.x - e.x)) {
+            e.vx = -e.vx; other.vx = -other.vx;
+          }
+        }
+      }
+    }
+
+    // Player vs Enemy
+    const eHeight = (e.kind === 'koopa' && !e.shell) ? 1.15 : 0.82;
+    if (Math.abs(P.x - e.x) < P.halfW + 0.36 && P.y < e.y + eHeight && P.y + P.height > e.y) {
+      if (P.star > 0) {
+        e.alive = false;
+        addScore(200, e.x, e.y + 0.9);
+        spawnParticles(e.x, e.y + 0.4, C.coin, 14, 6.5);
+        sound(620, 0.1, 'square', 980, 0.12);
+        continue;
+      }
+      if (e.shell && !e.shellMoving) {
+        e.shellMoving = true;
+        e.vx = P.x <= e.x ? 12.5 : -12.5;
+        P.invuln = Math.max(P.invuln, 0.14);
+        addScore(400, e.x, e.y + 0.9);
+        sound(440, 0.08, 'square', 720, 0.13);
+        noise(0.06, 0.14, 1600);
+        continue;
+      }
+      const isStomp = P.vy <= 1.2 && (prevBottom >= e.y + eHeight * 0.40 || P.y >= e.y + eHeight * 0.45);
+      if (isStomp) {
+        P.vy = isHeld('jump') ? 14.4 : 10.6;
+        P.onGround = false;
+        P.squashX = 1.22; P.squashY = 0.80;
+        const pts = [100, 200, 400, 800, 1000][Math.min(stompCombo, 4)];
+        stompCombo++;
+        addScore(pts, e.x, e.y + 0.9);
+        sound(280 + stompCombo * 75, 0.11, 'square', 140, 0.14);
+        noise(0.07, 0.16, 1200);
+        shake = Math.max(shake, 0.12);
+        if (e.kind === 'goomba') {
+          e.squished = 0.36; e.vx = 0;
+          spawnParticles(e.x, e.y + 0.35, C.goombaCap, 12, 5);
+        } else {
+          if (!e.shell) {
+            e.shell = true; e.shellMoving = false; e.vx = 0;
+            spawnParticles(e.x, e.y + 0.4, C.koopaShell, 10, 4.5);
+          } else {
+            e.shellMoving = false; e.vx = 0;
+          }
+        }
+      } else {
+        hurtPlayer();
+      }
+    }
+  }
+
+  // Smooth look-ahead camera
+  const visTiles = viewW / tilePx;
+  const targetCam = clamp(P.x - visTiles * 0.38 + P.facing * 1.4, 0, Math.max(0, LEVEL_W - visTiles));
+  camX = damp(camX, targetCam, 5.5, dt);
+}
+
+function updateFinishSequence(dt) {
+  const visTiles = viewW / tilePx;
+  if (finishPhase === 'slide') {
+    P.y = Math.max(2.0, P.y - 6.8 * dt);
+    flagY = Math.max(2.5, flagY - 7.0 * dt);
+    if (P.y <= 2.01 && flagY <= 2.52) {
+      finishPhase = 'walk';
+      P.x = FLAG_X + 1.05;
+      P.y = 1.0;
+      P.facing = 1;
+      playWinSound();
+    }
+  } else if (finishPhase === 'walk') {
+    P.x += 4.2 * dt;
+    P.runPhase += dt * 12;
+    camX = damp(camX, clamp(CASTLE_DOOR_X - visTiles * 0.56, 0, LEVEL_W - visTiles), 4, dt);
+    if (P.x >= CASTLE_DOOR_X - 1.35) {
+      P.x = CASTLE_DOOR_X - 1.35;
+      finishPhase = 'wave';
+      finishTimer = 2.2;
+      goalSparkTimer = 0;
+      const timeBonus = Math.ceil(timeLeft) * 10;
+      addScore(timeBonus, CASTLE_DOOR_X, 5.8, `TIME BONUS +${timeBonus}`, C.aibboLightCyan);
+    }
+  } else if (finishPhase === 'wave') {
+    castleFlagY = Math.min(6.0, castleFlagY + 2.4 * dt);
+    goalSparkTimer -= dt;
+    if (goalSparkTimer <= 0) {
+      goalSparkTimer = 0.34;
+      const fx = CASTLE_DOOR_X - 3.5 + random() * 7;
+      const fy = 6.2 + random() * 4.2;
+      const fc = [C.aibboCyan, C.coin, C.aibboPurple, C.pipe][Math.floor(random() * 4)];
+      spawnParticles(fx, fy, fc, 22, 6.5);
+      sound(520 + random() * 380, 0.14, 'triangle', 980, 0.08);
+    }
+    finishTimer -= dt;
+    if (finishTimer <= 0) {
+      endRound(true, {
+        title: 'COURSE CLEAR!',
+        detail: `World 1-1 cleared · Score ${formatScore(score)} · ${coins} coins`,
+      });
+    }
+  }
+}
+
+// =============================================================================
+// 2D CANVAS RENDERING
+// =============================================================================
+const wx = x => (x - camX) * tilePx;
+const wy = y => groundScreenY - y * tilePx;
+
+function draw(dt) {
+  if (state !== 'paused') {
+    animTime += dt;
+    blinkTimer -= dt;
+    if (blinkTimer <= -0.14) blinkTimer = 2.4 + (animTime % 1.8);
+
+    // Animate springs & particles in draw so effects keep moving after win/loss
+    const targetScale = P.super ? (P.crouch ? 1.10 : 1.28) : 1.0;
+    P.visualScale = damp(P.visualScale, targetScale, 10, dt);
+    P.squashX = damp(P.squashX, 1, 14, dt);
+    P.squashY = damp(P.squashY, 1, 14, dt);
+    P.antLean = damp(P.antLean, -P.vx * 0.035 + Math.sin(animTime * 4) * 0.06, 9, dt);
+    if (state === 'playing' && !finishPhase && P.onGround && Math.abs(P.vx) > 0.3) {
+      P.runPhase += dt * (8 + Math.abs(P.vx) * 1.45);
+    }
+
+    for (let i = bumpedTiles.length - 1; i >= 0; i--) {
+      bumpedTiles[i].t += dt;
+      if (bumpedTiles[i].t >= 0.17) bumpedTiles.splice(i, 1);
+    }
+    for (let i = popCoins.length - 1; i >= 0; i--) {
+      const c = popCoins[i];
+      c.life -= dt; c.vy -= 34 * dt; c.y += c.vy * dt;
+      if (c.life <= 0) popCoins.splice(i, 1);
+    }
+    for (let i = rubble.length - 1; i >= 0; i--) {
+      const r = rubble[i];
+      r.life -= dt; r.vy -= 36 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vrot * dt;
+      if (r.life <= 0) rubble.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt; p.vy -= 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatPops.length - 1; i >= 0; i--) {
+      const f = floatPops[i];
+      f.life -= dt; f.y += dt * 1.5;
+      if (f.life <= 0) floatPops.splice(i, 1);
+    }
+  }
+
+  ctx.save();
+  if (shake > 0) {
+    const mag = shake * tilePx * 0.32;
+    ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+  }
+
+  drawSkyAndScenery();
+  drawCastle();
+  drawFlagpole();
+  drawTiles();
+  drawPipes();
+  drawItems();
+  drawEnemies();
+  drawAibbo();
+  drawEffects();
+
+  ctx.restore();
+}
+
+function drawSkyAndScenery() {
+  // Sky gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+  grad.addColorStop(0, C.skyTop);
+  grad.addColorStop(0.55, C.skyMid);
+  grad.addColorStop(1, C.skyBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(-20, -20, viewW + 40, viewH + 40);
+
+  // Subtle stars in dark mode
+  if (!_light) {
+    for (const s of bgStars) {
+      const sx = ((s.x - camX * 0.18) * tilePx) % (viewW + 80);
+      const x = sx < -40 ? sx + viewW + 80 : sx;
+      const y = wy(s.y);
+      if (y < 0 || y > viewH) continue;
+      ctx.fillStyle = rgba(C.aibboLightCyan, 0.35 + Math.sin(animTime * 2.4 + s.phase) * 0.25);
+      ctx.beginPath();
+      ctx.arc(x, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Distant parallax mountain ridges (0.28x speed)
+  ctx.fillStyle = C.hillFar;
+  const ridgeSpan = 16;
+  const rStart = Math.floor((camX * 0.28) / ridgeSpan) - 1;
+  for (let i = rStart; i <= rStart + Math.ceil(viewW / (ridgeSpan * tilePx)) + 2; i++) {
+    const bx = (i * ridgeSpan - camX * 0.28) * tilePx;
+    const by = wy(1.0);
+    ctx.beginPath();
+    ctx.moveTo(bx, by + tilePx);
+    ctx.quadraticCurveTo(bx + ridgeSpan * 0.35 * tilePx, by - 4.4 * tilePx, bx + ridgeSpan * 0.72 * tilePx, by + tilePx);
+    ctx.fill();
+  }
+
+  // Drifting puffy clouds (0.45x parallax)
+  const cloudPeriod = 48;
+  const cStart = Math.floor((camX * 0.45) / cloudPeriod) - 1;
+  const cEnd = cStart + Math.ceil((viewW / tilePx) / cloudPeriod) + 3;
+  for (let p = cStart; p <= cEnd; p++) {
+    const base = p * cloudPeriod;
+    for (const [cx, cy, lobes] of [[base + 8, 10.7, 3], [base + 19, 12.0, 2], [base + 30, 10.9, 4], [base + 41, 12.1, 3]]) {
+      const sx = (cx - camX * 0.45) * tilePx;
+      const sy = wy(cy);
+      if (sx < -tilePx * 5 || sx > viewW + tilePx * 5) continue;
+      drawCloud(sx, sy, lobes);
+    }
+  }
+
+  // World-anchored classic Mario hills & bushes
+  const visW = viewW / tilePx;
+  const pStart = Math.max(0, Math.floor(camX / 48) - 1);
+  const pEnd = Math.min(Math.ceil(LEVEL_W / 48), Math.ceil((camX + visW) / 48) + 1);
+  for (let p = pStart; p <= pEnd; p++) {
+    const base = p * 48;
+    drawHill(wx(base + 3.2), wy(1.0), 3.0 * tilePx, 2.5 * tilePx);
+    drawHill(wx(base + 19.5), wy(1.0), 1.9 * tilePx, 1.45 * tilePx);
+    for (const [bx, lobes] of [[base + 13.5, 3], [base + 25.5, 2], [base + 43.0, 3]]) {
+      if ((bx > 66 && bx < 92) || (bx > 150 && bx < 158) || bx > 195) continue;
+      drawBush(wx(bx), wy(1.0), lobes);
+    }
+  }
+}
+
+function drawCloud(x, y, lobes) {
+  const r = tilePx * 0.56;
+  ctx.fillStyle = C.cloudShade;
+  ctx.beginPath();
+  ctx.roundRect(x - (lobes * 0.55) * r, y - r * 0.18, lobes * 1.1 * r + r * 0.6, r * 0.72, r * 0.36);
+  ctx.fill();
+  ctx.fillStyle = C.cloud;
+  for (let i = 0; i < lobes; i++) {
+    const ox = (i - (lobes - 1) / 2) * r * 0.95;
+    const rad = (i === 0 || i === lobes - 1) ? r * 0.72 : r * 0.94;
+    ctx.beginPath();
+    ctx.arc(x + ox + r * 0.25, y - rad * 0.22, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawHill(cx, baseY, halfW, h) {
+  ctx.save();
+  ctx.fillStyle = C.hill;
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, baseY);
+  ctx.quadraticCurveTo(cx, baseY - h * 1.95, cx + halfW, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(C.hillSpot, 0.45);
+  ctx.lineWidth = Math.max(2, tilePx * 0.06);
+  ctx.stroke();
+  // Classic subtle hill sheen spots
+  ctx.fillStyle = rgba(C.hillSpot, 0.35);
+  ctx.beginPath();
+  ctx.ellipse(cx - halfW * 0.14, baseY - h * 0.52, halfW * 0.10, h * 0.15, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(cx + halfW * 0.20, baseY - h * 0.30, halfW * 0.08, h * 0.12, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBush(cx, baseY, lobes) {
+  const r = tilePx * 0.52;
+  ctx.fillStyle = C.bushDark;
+  for (let i = 0; i < lobes; i++) {
+    const ox = (i - (lobes - 1) / 2) * r * 1.05;
+    const rad = i === Math.floor(lobes / 2) ? r * 1.08 : r * 0.84;
+    ctx.beginPath();
+    ctx.arc(cx + ox, baseY - rad * 0.42, rad + 2, Math.PI, 0);
+    ctx.lineTo(cx + ox + rad + 2, baseY);
+    ctx.lineTo(cx + ox - rad - 2, baseY);
+    ctx.fill();
+  }
+  ctx.fillStyle = C.bush;
+  for (let i = 0; i < lobes; i++) {
+    const ox = (i - (lobes - 1) / 2) * r * 1.05;
+    const rad = i === Math.floor(lobes / 2) ? r * 0.96 : r * 0.74;
+    ctx.beginPath();
+    ctx.arc(cx + ox, baseY - rad * 0.48, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawTiles() {
+  const minX = Math.max(0, Math.floor(camX) - 1);
+  const maxX = Math.min(LEVEL_W - 1, Math.ceil(camX + viewW / tilePx) + 1);
+
+  for (let y = 0; y < LEVEL_H; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const ch = tiles[y][x];
+      if (ch === '.' || ch === 'P' || ch === 'H') continue;
+      const sx = wx(x);
+      const sy = wy(y + 1 + getBumpOffset(x, y));
+      const s = tilePx + 0.5;
+
+      if (ch === 'G') {
+        // Ground cobble block + lush grass cap
+        ctx.fillStyle = C.groundDark;
+        ctx.fillRect(sx, sy, s, s * 1.35);
+        ctx.fillStyle = C.ground;
+        ctx.beginPath();
+        ctx.roundRect(sx + 2, sy + s * 0.22, s * 0.48, s * 0.36, 5);
+        ctx.roundRect(sx + s * 0.54, sy + s * 0.22, s * 0.43, s * 0.28, 5);
+        ctx.roundRect(sx + 2, sy + s * 0.62, s * 0.38, s * 0.38, 5);
+        ctx.roundRect(sx + s * 0.44, sy + s * 0.54, s * 0.53, s * 0.46, 5);
+        ctx.fill();
+        ctx.fillStyle = C.grass;
+        ctx.fillRect(sx, sy, s, s * 0.22);
+        ctx.fillStyle = C.grassHi;
+        ctx.fillRect(sx, sy, s, s * 0.07);
+        ctx.fillStyle = C.grassDark;
+        ctx.fillRect(sx, sy + s * 0.20, s, s * 0.05);
+      } else if (ch === 'B') {
+        drawBrickTile(sx, sy, s);
+      } else if (ch === 'Q') {
+        drawQuestionTile(sx, sy, s);
+      } else if (ch === 'U') {
+        ctx.fillStyle = C.usedDark;
+        ctx.fillRect(sx, sy, s, s);
+        ctx.fillStyle = C.used;
+        ctx.fillRect(sx + 3, sy + 3, s - 6, s - 6);
+        ctx.fillStyle = C.usedDark;
+        for (const [rx, ry] of [[0.18, 0.18], [0.82, 0.18], [0.18, 0.82], [0.82, 0.82]]) {
+          ctx.beginPath(); ctx.arc(sx + s * rx, sy + s * ry, s * 0.045, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (ch === 'S') {
+        ctx.fillStyle = C.stone;
+        ctx.fillRect(sx, sy, s, s);
+        const b = s * 0.14;
+        ctx.fillStyle = rgba(C.stoneHi, 0.45);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + s, sy); ctx.lineTo(sx + s - b, sy + b); ctx.lineTo(sx + b, sy + b); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + b, sy + b); ctx.lineTo(sx + b, sy + s - b); ctx.lineTo(sx, sy + s); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = rgba(C.stoneLo, 0.55);
+        ctx.beginPath(); ctx.moveTo(sx + s, sy + s); ctx.lineTo(sx, sy + s); ctx.lineTo(sx + b, sy + s - b); ctx.lineTo(sx + s - b, sy + s - b); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx + s, sy + s); ctx.lineTo(sx + s, sy); ctx.lineTo(sx + s - b, sy + b); ctx.lineTo(sx + s - b, sy + s - b); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+}
+
+function drawBrickTile(sx, sy, s) {
+  ctx.fillStyle = C.mortar;
+  ctx.fillRect(sx, sy, s, s);
+  const rows = 4, rh = s / rows;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (s * 0.25);
+    for (let c = -1; c < 3; c++) {
+      const bx = Math.max(sx + 1, sx + c * s * 0.5 + off + 1);
+      const bx2 = Math.min(sx + s - 1, sx + (c + 1) * s * 0.5 + off - 1);
+      if (bx2 <= bx) continue;
+      const by = sy + r * rh + 1, bh = rh - 2;
+      ctx.fillStyle = C.brick;
+      ctx.fillRect(bx, by, bx2 - bx, bh);
+      ctx.fillStyle = rgba(C.brickHi, 0.42);
+      ctx.fillRect(bx, by, bx2 - bx, Math.max(1.5, s * 0.035));
+      ctx.fillStyle = rgba(C.brickLo, 0.45);
+      ctx.fillRect(bx, by + bh - Math.max(1.5, s * 0.035), bx2 - bx, Math.max(1.5, s * 0.035));
+    }
+  }
+}
+
+function drawQuestionTile(sx, sy, s) {
+  const pulse = 0.5 + 0.5 * Math.sin(animTime * 5.2);
+  ctx.save();
+  if (!_light) {
+    ctx.shadowColor = rgba(C.qFill, 0.45);
+    ctx.shadowBlur = 8 + pulse * 6;
+  }
+  ctx.fillStyle = C.qDark;
+  ctx.beginPath(); ctx.roundRect(sx + 1, sy + 1, s - 2, s - 2, s * 0.10); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = mixHex(C.qFill, C.qHi, pulse * 0.22);
+  ctx.beginPath(); ctx.roundRect(sx + 3, sy + 3, s - 6, s - 6, s * 0.08); ctx.fill();
+  ctx.fillStyle = rgba(C.qHi, 0.65);
+  ctx.fillRect(sx + 4, sy + 3, s - 8, s * 0.08);
+
+  // Corner rivets
+  ctx.fillStyle = C.qDark;
+  for (const [rx, ry] of [[0.18, 0.18], [0.82, 0.18], [0.18, 0.82], [0.82, 0.82]]) {
+    ctx.beginPath(); ctx.arc(sx + s * rx, sy + s * ry, s * 0.045, 0, Math.PI * 2); ctx.fill();
+  }
+  // Bold ?
+  ctx.font = `900 ${Math.round(s * 0.64)}px ui-monospace, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = C.qDark;
+  ctx.fillText('?', sx + s * 0.53, sy + s * 0.56);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('?', sx + s * 0.50, sy + s * 0.53);
+  ctx.restore();
+}
+
+function drawPipes() {
+  for (const p of pipes) {
+    const sx = wx(p.x);
+    if (sx < -tilePx * 3 || sx > viewW + tilePx * 3) continue;
+    const topY = wy(1 + p.h);
+    const botY = wy(1);
+    const totalH = botY - topY;
+    const lipH = tilePx * 0.72;
+    const w = tilePx * 2;
+
+    // Pipe shaft
+    const shaftX = sx + tilePx * 0.12;
+    const shaftW = w - tilePx * 0.24;
+    const gShaft = ctx.createLinearGradient(shaftX, 0, shaftX + shaftW, 0);
+    gShaft.addColorStop(0.0, C.pipeDark);
+    gShaft.addColorStop(0.18, C.pipe);
+    gShaft.addColorStop(0.32, C.pipeHi);
+    gShaft.addColorStop(0.45, C.pipe);
+    gShaft.addColorStop(0.82, C.pipe);
+    gShaft.addColorStop(1.0, C.pipeDark);
+    ctx.fillStyle = gShaft;
+    ctx.fillRect(shaftX, topY + lipH, shaftW, totalH - lipH + 2);
+    ctx.strokeStyle = C.pipeOutline;
+    ctx.lineWidth = Math.max(2, tilePx * 0.05);
+    ctx.strokeRect(shaftX, topY + lipH, shaftW, totalH - lipH + 2);
+
+    // Pipe rim lip
+    const gLip = ctx.createLinearGradient(sx, 0, sx + w, 0);
+    gLip.addColorStop(0.0, C.pipeDark);
+    gLip.addColorStop(0.16, C.pipe);
+    gLip.addColorStop(0.30, C.pipeHi);
+    gLip.addColorStop(0.42, C.pipe);
+    gLip.addColorStop(0.84, C.pipe);
+    gLip.addColorStop(1.0, C.pipeDark);
+    ctx.fillStyle = gLip;
+    ctx.beginPath();
+    ctx.roundRect(sx, topY, w, lipH, [5, 5, 3, 3]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rim under-shadow
+    ctx.fillStyle = rgba(C.pipeOutline, 0.35);
+    ctx.fillRect(shaftX + 1, topY + lipH + 1, shaftW - 2, tilePx * 0.14);
+  }
+}
+
+function drawFlagpole() {
+  const px = wx(FLAG_X + 0.5);
+  if (px < -tilePx * 4 || px > viewW + tilePx * 4) return;
+  const topY = wy(11.5);
+  const botY = wy(2.0);
+  // Pole
+  ctx.fillStyle = C.pole;
+  ctx.fillRect(px - tilePx * 0.08, topY, tilePx * 0.16, botY - topY);
+  // Golden orb finial
+  ctx.fillStyle = C.coin;
+  ctx.beginPath();
+  ctx.arc(px, topY, tilePx * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = C.coinHi;
+  ctx.beginPath();
+  ctx.arc(px - tilePx * 0.08, topY - tilePx * 0.08, tilePx * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+  // Sliding pennant flag with Aïbbo cyan diamond
+  const fy = wy(flagY);
+  ctx.fillStyle = C.pipe;
+  ctx.beginPath();
+  ctx.moveTo(px - tilePx * 0.08, fy);
+  ctx.lineTo(px - tilePx * 1.25, fy + tilePx * 0.45);
+  ctx.lineTo(px - tilePx * 0.08, fy + tilePx * 0.90);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.translate(px - tilePx * 0.48, fy + tilePx * 0.45);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = C.aibboCyan;
+  ctx.fillRect(-tilePx * 0.14, -tilePx * 0.14, tilePx * 0.28, tilePx * 0.28);
+  ctx.restore();
+}
+
+function drawCastle() {
+  const cx = wx(CASTLE_DOOR_X);
+  if (cx < -tilePx * 6 || cx > viewW + tilePx * 6) return;
+  const baseY = wy(1.0);
+  const s = tilePx;
+
+  // Rising victory flag behind turret
+  const fy = wy(castleFlagY);
+  ctx.fillStyle = C.pole;
+  ctx.fillRect(cx - s * 0.05, fy - s * 1.3, s * 0.10, s * 1.4);
+  ctx.fillStyle = C.aibboCyan;
+  ctx.beginPath();
+  ctx.moveTo(cx + s * 0.05, fy - s * 1.25);
+  ctx.lineTo(cx + s * 0.95, fy - s * 0.92);
+  ctx.lineTo(cx + s * 0.05, fy - s * 0.60);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main fortress base & upper turret
+  for (let row = 0; row < 3; row++) {
+    for (let col = -2; col <= 2; col++) {
+      drawBrickTile(cx + col * s - s * 0.5, baseY - (row + 1) * s, s + 0.5);
+    }
+  }
+  for (let row = 3; row < 5; row++) {
+    for (let col = -1; col <= 1; col++) {
+      drawBrickTile(cx + col * s - s * 0.5, baseY - (row + 1) * s, s + 0.5);
+    }
+  }
+  // Battlement crenels
+  ctx.fillStyle = C.brick;
+  for (let i = -2; i <= 2; i++) ctx.fillRect(cx + i * s - s * 0.34, baseY - s * 3.45, s * 0.68, s * 0.48);
+  for (let i = -1; i <= 1; i++) ctx.fillRect(cx + i * s - s * 0.34, baseY - s * 5.45, s * 0.68, s * 0.48);
+
+  // Dark arched fortress entrance
+  ctx.fillStyle = C.castleDoor;
+  ctx.beginPath();
+  ctx.arc(cx, baseY - s * 1.35, s * 0.62, Math.PI, 0);
+  ctx.lineTo(cx + s * 0.62, baseY);
+  ctx.lineTo(cx - s * 0.62, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Turret windows
+  for (const ox of [-0.72, 0.72]) {
+    ctx.beginPath();
+    ctx.roundRect(cx + ox * s - s * 0.24, baseY - s * 4.55, s * 0.48, s * 0.72, [s * 0.24, s * 0.24, 2, 2]);
+    ctx.fill();
+  }
+}
+
+function drawItems() {
+  for (const it of items) {
+    if (!it.alive) continue;
+    const sx = wx(it.x);
+    if (sx < -tilePx * 2 || sx > viewW + tilePx * 2) continue;
+    const sy = wy(it.y + 0.45);
+    if (it.type === 'coin') {
+      drawCoinSprite(sx, sy, tilePx * 0.34, animTime * 5.5 + it.x);
+    } else if (it.type === 'power') {
+      // Glowing Power Core mushroom with Aïbbo diamond!
+      const r = tilePx * 0.42;
+      ctx.save();
+      if (!_light) { ctx.shadowColor = C.aibboCyan; ctx.shadowBlur = 10; }
+      // Stem
+      ctx.fillStyle = C.aibboShell;
+      ctx.beginPath();
+      ctx.roundRect(sx - r * 0.56, sy - r * 0.05, r * 1.12, r * 0.92, r * 0.24);
+      ctx.fill();
+      // Cap
+      ctx.fillStyle = C.powerCap;
+      ctx.beginPath();
+      ctx.arc(sx, sy - r * 0.02, r, Math.PI, 0);
+      ctx.lineTo(sx + r, sy + r * 0.16);
+      ctx.lineTo(sx - r, sy + r * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      // Aïbbo glowing cyan diamond emblem on cap!
+      ctx.translate(sx, sy - r * 0.42);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = C.aibboCyan;
+      ctx.fillRect(-r * 0.28, -r * 0.28, r * 0.56, r * 0.56);
+      ctx.fillStyle = C.aibboLightCyan;
+      ctx.fillRect(-r * 0.13, -r * 0.13, r * 0.26, r * 0.26);
+      ctx.restore();
+    } else if (it.type === 'star') {
+      drawStarSprite(sx, sy, tilePx * 0.44);
+    }
+  }
+  for (const c of popCoins) {
+    drawCoinSprite(wx(c.x), wy(c.y), tilePx * 0.34, animTime * 18);
+  }
+}
+
+function drawCoinSprite(x, y, r, phase) {
+  const wScale = Math.max(0.22, Math.abs(Math.cos(phase)));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(wScale, 1);
+  if (!_light) { ctx.shadowColor = rgba(C.coin, 0.55); ctx.shadowBlur = 8; }
+  ctx.fillStyle = C.coinDark;
+  ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = C.coin;
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 0.84, r * 1.0, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.coinHi;
+  ctx.fillRect(-r * 0.18, -r * 0.52, r * 0.36, r * 1.04);
+  ctx.restore();
+}
+
+function drawStarSprite(x, y, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(animTime * 6) * 0.22);
+  if (!_light) { ctx.shadowColor = C.coin; ctx.shadowBlur = 14; }
+  ctx.fillStyle = C.coin;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.48;
+    const ang = -Math.PI / 2 + i * (Math.PI / 5);
+    const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  // Cute star eyes
+  ctx.fillStyle = C.aibboVisor;
+  ctx.fillRect(-r * 0.20, -r * 0.14, r * 0.12, r * 0.28);
+  ctx.fillRect(r * 0.08, -r * 0.14, r * 0.12, r * 0.28);
+  ctx.restore();
+}
+
+function drawEnemies() {
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const sx = wx(e.x), sy = wy(e.y);
+    if (sx < -tilePx * 2 || sx > viewW + tilePx * 2) continue;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (e.kind === 'goomba') {
+      if (e.squished > 0) ctx.scale(1.25, 0.30);
+      const r = tilePx * 0.44;
+      const waddle = e.squished > 0 ? 0 : Math.sin(animTime * 12 + e.x) * r * 0.16;
+      // Feet
+      ctx.fillStyle = C.aibboVisor;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.42, -r * 0.16 + Math.max(0, waddle), r * 0.32, r * 0.20, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.42, -r * 0.16 + Math.max(0, -waddle), r * 0.32, r * 0.20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Stalk
+      ctx.fillStyle = C.goombaBody;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.50, -r * 0.92, r * 1.0, r * 0.72, r * 0.28);
+      ctx.fill();
+      // Mushroom cap
+      ctx.fillStyle = C.goombaCap;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.04, -r * 0.72);
+      ctx.quadraticCurveTo(-r * 1.08, -r * 1.75, 0, -r * 1.80);
+      ctx.quadraticCurveTo(r * 1.08, -r * 1.75, r * 1.04, -r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      // Grumpy eyes & furrowed brows
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.30, -r * 1.06, r * 0.18, r * 0.26, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.30, -r * 1.06, r * 0.18, r * 0.26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = C.aibboVisor;
+      ctx.beginPath();
+      ctx.arc(-r * 0.26, -r * 1.04, r * 0.10, 0, Math.PI * 2);
+      ctx.arc(r * 0.26, -r * 1.04, r * 0.10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = C.aibboVisor;
+      ctx.lineWidth = Math.max(2, r * 0.13);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.56, -r * 1.32); ctx.lineTo(-r * 0.12, -r * 1.18);
+      ctx.moveTo(r * 0.56, -r * 1.32); ctx.lineTo(r * 0.12, -r * 1.18);
+      ctx.stroke();
+    } else {
+      // Koopa Shell-Drone
+      const dir = e.vx > 0 ? 1 : -1;
+      ctx.scale(dir, 1);
+      const r = tilePx * 0.44;
+      if (!e.shell) {
+        const waddle = Math.sin(animTime * 11 + e.x) * r * 0.15;
+        // Feet
+        ctx.fillStyle = C.koopaBody;
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.32, -r * 0.18 + Math.max(0, waddle), r * 0.28, r * 0.18, 0, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.32, -r * 0.18 + Math.max(0, -waddle), r * 0.28, r * 0.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Neck & Head
+        ctx.beginPath();
+        ctx.ellipse(r * 0.48, -r * 1.72, r * 0.36, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(r * 0.62, -r * 1.82, r * 0.14, r * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = C.aibboVisor;
+        ctx.beginPath(); ctx.arc(r * 0.66, -r * 1.80, r * 0.08, 0, Math.PI * 2); ctx.fill();
+      }
+      // Green ribbed shell
+      const shY = e.shell ? -r * 0.22 : -r * 0.34;
+      ctx.fillStyle = C.aibboShell;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.88, shY - r * 0.22, r * 1.76, r * 0.38, r * 0.18);
+      ctx.fill();
+      ctx.fillStyle = C.koopaShell;
+      ctx.beginPath();
+      ctx.arc(0, shY - r * 0.15, r * 0.86, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = C.pipeOutline;
+      ctx.lineWidth = Math.max(1.5, r * 0.08);
+      ctx.stroke();
+      // Shell highlight stripe
+      ctx.fillStyle = C.pipeHi;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.24, shY - r * 0.62, r * 0.22, r * 0.12, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// =============================================================================
+// DRAW AÏBBO — Faithful vector recreation of ~/Pictures/aibbo-hello.svg!
+// =============================================================================
+function drawAibbo() {
+  if (P.invuln > 0 && finishPhase !== 'dead' && Math.floor(animTime * 20) % 2 === 1) return;
+
+  const sx = wx(P.x);
+  const sy = wy(P.y);
+  // Normalize SVG height (~510px from antenna tip to feet bottom) to ~1.44 tiles so Aïbbo's
+  // face screen, eyes, smile, chest diamond, and antenna read crisp and unmistakable!
+  const baseUnit = (tilePx * 1.56) / 515;
+  const crouchY = P.crouch ? 0.74 : 1.0;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  // Subtle ground shadow when near ground
+  if (P.onGround && finishPhase !== 'dead') {
+    ctx.fillStyle = rgba(C.aibboPurple, _light ? 0.22 : 0.34);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, tilePx * 0.42 * P.visualScale, tilePx * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Power aura halo (Super or Star Power)
+  if (P.star > 0 || P.super) {
+    ctx.save();
+    ctx.translate(0, -tilePx * 0.68 * P.visualScale);
+    const auraColor = P.star > 0
+      ? `hsl(${(animTime * 360) % 360}, 90%, 62%)`
+      : C.aibboCyan;
+    ctx.strokeStyle = auraColor;
+    ctx.globalAlpha = P.star > 0 ? (0.55 + Math.sin(animTime * 16) * 0.25) : 0.24;
+    ctx.lineWidth = Math.max(2, tilePx * 0.07);
+    ctx.beginPath();
+    ctx.arc(0, 0, tilePx * (0.72 + Math.sin(animTime * 6) * 0.05) * P.visualScale, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Apply squash-and-stretch, Super scale, and subtle run lean
+  ctx.scale(P.visualScale * P.squashX * baseUnit, P.visualScale * P.squashY * crouchY * baseUnit);
+  const lean = (state === 'playing' && !finishPhase) ? (P.vx * 0.012) : 0;
+  ctx.rotate(lean);
+  // Translate so SVG (228, 556) sits right at local (0, 0) feet contact!
+  ctx.translate(-228, -556);
+
+  const wavingHello = state === 'title' || finishPhase === 'wave' || (state === 'playing' && !finishPhase && P.onGround && P.idleTime > 1.1);
+  const running = !wavingHello && ((P.onGround && Math.abs(P.vx) > 0.35) || finishPhase === 'walk');
+  const airborne = !P.onGround && finishPhase !== 'walk' && finishPhase !== 'slide';
+  const stride = running ? Math.sin(P.runPhase) : 0;
+  const lookShift = wavingHello ? 0 : (P.facing * 9);
+
+  // --- Legs & Oval Feet ---
+  const leftFootY = airborne ? -18 : Math.min(0, stride * 26);
+  const rightFootY = airborne ? 10 : Math.min(0, -stride * 26);
+  const leftFootX = airborne ? -12 * P.facing : stride * 26;
+  const rightFootX = airborne ? 14 * P.facing : -stride * 26;
+
+  ctx.fillStyle = C.aibboDarkPurple;
+  ctx.beginPath();
+  ctx.roundRect(180 + leftFootX * 0.5, 482 + leftFootY * 0.4, 34, 46, 6);
+  ctx.roundRect(242 + rightFootX * 0.5, 482 + rightFootY * 0.4, 34, 46, 6);
+  ctx.fill();
+
+  ctx.fillStyle = C.aibboPurple;
+  ctx.beginPath();
+  ctx.ellipse(192 + leftFootX, 536 + leftFootY, 36, 20, 0, 0, Math.PI * 2);
+  ctx.ellipse(264 + rightFootX, 536 + rightFootY, 36, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Helper to draw one articulated Aïbbo arm (purple rod + cyan wristband + purple-outlined white hand)
+  function drawArm(pivotX, pivotY, angleRad, handOffsetX) {
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(angleRad);
+    ctx.fillStyle = C.aibboPurple;
+    ctx.beginPath();
+    ctx.roundRect(-15, -12, 30, 125, 14);
+    ctx.fill();
+    ctx.fillStyle = C.aibboCyan;
+    ctx.beginPath();
+    ctx.roundRect(-15, 92, 30, 10, 3);
+    ctx.fill();
+    ctx.fillStyle = C.aibboShell;
+    ctx.strokeStyle = C.aibboPurple;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(handOffsetX, 128, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Arm angles matching state!
+  let leftArmAng = 0.04;
+  let rightArmAng = -0.04;
+  if (wavingHello) {
+    // Exact aibbo-hello.svg friendly raised waving arm (-130 deg + gentle wave!)
+    leftArmAng = 0.05;
+    rightArmAng = (-130 * Math.PI / 180) + Math.sin(animTime * 7.5) * 0.18;
+  } else if (finishPhase === 'slide') {
+    leftArmAng = -0.7;
+    rightArmAng = -2.2;
+  } else if (airborne) {
+    // Heroic Mario jump pose!
+    if (P.facing >= 0) {
+      rightArmAng = -2.45;
+      leftArmAng = 0.55;
+    } else {
+      leftArmAng = 2.45;
+      rightArmAng = -0.55;
+    }
+  } else if (running) {
+    leftArmAng = stride * 0.58;
+    rightArmAng = -stride * 0.58;
+  }
+
+  drawArm(117, 362, leftArmAng, -9);
+  drawArm(339, 362, rightArmAng, 9);
+
+  // Cute "coucou" wave arcs when waving hello (exact paths from aibbo-hello.svg!)
+  if (wavingHello) {
+    ctx.save();
+    ctx.strokeStyle = C.aibboCyan;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.72 + Math.sin(animTime * 7.5) * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(452, 218);
+    ctx.quadraticCurveTo(470, 226, 476, 246);
+    ctx.moveTo(466, 196);
+    ctx.quadraticCurveTo(492, 208, 500, 236);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- Torso, Shoulders, Neck & Chest Diamond ---
+  ctx.fillStyle = C.aibboPurple;
+  ctx.beginPath();
+  ctx.roundRect(130, 322, 196, 180, 56);
+  ctx.fill();
+
+  ctx.fillStyle = C.aibboDarkPurple;
+  ctx.beginPath();
+  ctx.arc(119, 356, 19, 0, Math.PI * 2);
+  ctx.arc(337, 356, 19, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(200, 310, 56, 22, 4);
+  ctx.fill();
+
+  // White chest screen
+  ctx.fillStyle = C.aibboShell;
+  ctx.beginPath();
+  ctx.roundRect(175 + lookShift * 0.4, 360, 106, 102, 24);
+  ctx.fill();
+
+  // Nested rotated cyan diamond on chest
+  ctx.save();
+  ctx.translate(227 + lookShift * 0.4, 409);
+  ctx.rotate(Math.PI / 4);
+  if (!_light && (P.super || P.star > 0)) { ctx.shadowColor = C.aibboCyan; ctx.shadowBlur = 14; }
+  ctx.fillStyle = C.aibboCyan;
+  ctx.beginPath(); ctx.roundRect(-25, -25, 50, 50, 6); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = C.aibboLightCyan;
+  ctx.beginPath(); ctx.roundRect(-11.8, -11.8, 23.6, 23.6, 3); ctx.fill();
+  ctx.restore();
+
+  // --- Head, Ear Pods, Antenna & Expressive Visor Screen ---
+  const headBob = running ? Math.abs(stride) * -7 : Math.sin(animTime * 3.2) * 3;
+  ctx.save();
+  ctx.translate(0, headBob);
+
+  // Springy Antenna + Glowing Rotated Cyan Diamond
+  ctx.save();
+  ctx.translate(228.5, 126);
+  ctx.rotate(P.antLean);
+  ctx.fillStyle = C.aibboPurple;
+  ctx.beginPath(); ctx.roundRect(-5.5, -60, 11, 62, 5); ctx.fill();
+  ctx.translate(0, -71.5);
+  ctx.rotate(Math.PI / 4);
+  if (!_light) { ctx.shadowColor = C.aibboCyan; ctx.shadowBlur = 12; }
+  ctx.fillStyle = C.aibboCyan;
+  ctx.beginPath(); ctx.roundRect(-13, -13, 26, 26, 4); ctx.fill();
+  ctx.restore();
+
+  // Side Ear Pods + glowing cyan LED pills
+  ctx.fillStyle = C.aibboPurple;
+  ctx.beginPath();
+  ctx.roundRect(74, 192, 30, 58, 9);
+  ctx.roundRect(352, 192, 30, 58, 9);
+  ctx.fill();
+  ctx.fillStyle = C.aibboLightCyan;
+  ctx.beginPath();
+  ctx.roundRect(80, 214, 9, 15, 4.5);
+  ctx.roundRect(367, 214, 9, 15, 4.5);
+  ctx.fill();
+
+  // Head white outer bezel with bold purple outline
+  ctx.fillStyle = C.aibboShell;
+  ctx.strokeStyle = C.aibboPurple;
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.roundRect(99, 124, 258, 192, 70);
+  ctx.fill();
+  ctx.stroke();
+
+  // Dark Visor Screen
+  ctx.fillStyle = C.aibboVisor;
+  ctx.beginPath();
+  ctx.roundRect(128, 150, 200, 140, 42);
+  ctx.fill();
+
+  // Subtle screen glass shine (top 45%, like aibbo-hello.svg)
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(128, 150, 200, 140, 42);
+  ctx.clip();
+  const shine = ctx.createLinearGradient(0, 150, 0, 216);
+  shine.addColorStop(0, 'rgba(255,255,255,0.13)');
+  shine.addColorStop(1, 'rgba(255,255,255,0.03)');
+  ctx.fillStyle = shine;
+  ctx.fillRect(128, 150, 200, 65);
+  ctx.restore();
+
+  // Rosy Cheeks
+  ctx.fillStyle = rgba(C.aibboBlush, 0.88);
+  ctx.beginPath();
+  ctx.ellipse(162 + lookShift * 0.7, 249, 16, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(294 + lookShift * 0.7, 249, 16, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive Glowing Cyan Eyes & Smile
+  const expr = finishPhase === 'dead' ? 'hurt'
+    : (finishPhase === 'wave' || P.star > 0) ? 'happy'
+    : (blinkTimer <= 0) ? 'blink' : 'normal';
+
+  ctx.save();
+  if (!_light) { ctx.shadowColor = C.aibboCyan; ctx.shadowBlur = 10; }
+  ctx.fillStyle = C.aibboCyan;
+  ctx.strokeStyle = C.aibboCyan;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 7.5;
+
+  if (expr === 'hurt') {
+    for (const ex of [191.5 + lookShift, 262.5 + lookShift]) {
+      ctx.beginPath();
+      ctx.moveTo(ex - 12, 198); ctx.lineTo(ex + 12, 222);
+      ctx.moveTo(ex + 12, 198); ctx.lineTo(ex - 12, 222);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(228 + lookShift, 264, 18, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  } else if (expr === 'blink' || expr === 'happy') {
+    for (const ex of [191.5 + lookShift, 262.5 + lookShift]) {
+      ctx.beginPath();
+      ctx.arc(ex, 214, 15, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(194 + lookShift, 242);
+    ctx.quadraticCurveTo(228 + lookShift, expr === 'happy' ? 282 : 272, 262 + lookShift, 242);
+    ctx.stroke();
+  } else {
+    // Exact aibbo-hello.svg glowing cyan oval eyes + white specular sparkle dots + smile!
+    for (const ex of [191.5 + lookShift, 262.5 + lookShift]) {
+      ctx.fillStyle = C.aibboCyan;
+      ctx.beginPath();
+      ctx.ellipse(ex, 209.5, 13.5, 20.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 5.5, 200.5, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(196 + lookShift, 242);
+    ctx.quadraticCurveTo(228 + lookShift, 274, 260 + lookShift, 242);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.restore(); // end headBob
+  ctx.restore(); // end Aïbbo
+}
+
+function drawEffects() {
+  // Shattered brick rubble
+  for (const r of rubble) {
+    ctx.save();
+    ctx.translate(wx(r.x), wy(r.y));
+    ctx.rotate(r.rot);
+    const sz = tilePx * 0.34;
+    ctx.fillStyle = C.brick;
+    ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+    ctx.fillStyle = C.brickHi;
+    ctx.fillRect(-sz / 2, -sz / 2, sz, sz * 0.25);
+    ctx.restore();
+  }
+
+  // Sparkle & puff particles
+  for (const p of particles) {
+    const alpha = clamp(p.life / p.maxLife, 0, 1);
+    ctx.fillStyle = rgba(p.color, alpha);
+    ctx.beginPath();
+    ctx.arc(wx(p.x), wy(p.y), p.size * tilePx * (0.4 + alpha * 0.6), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating score popups
+  ctx.font = `800 ${Math.max(13, Math.round(tilePx * 0.34))}px ui-monospace, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const f of floatPops) {
+    const alpha = clamp(f.life / 0.35, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const x = wx(f.x), y = wy(f.y);
+    ctx.fillStyle = rgba(C.aibboVisor, 0.85);
+    ctx.fillText(f.text, x + 2, y + 2);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, x, y);
+    ctx.restore();
+  }
+}
+
+// =============================================================================
+// THE FRAME, PART TWO: screens, rounds and the loop.
+// =============================================================================
+$('best').textContent = best === null ? '—' : formatScore(best);
+
+function show(next) {
+  state = next;
+  for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+}
+
+function startRound() {
+  reset();
+  _stepPressed.clear();
+  _stepClicks.clear();
+  show('playing');
+  sound(440, 0.12, 'square', 880);
+}
+
+function endRound(won, { title, detail } = {}) {
+  if (state !== 'playing') return;
+  const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
+  if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
+  $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
+  $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? 'New best!' : '';
+  show(won ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+const STEP = 1 / 120;
+let _accumulator = 0, _lastTime = performance.now();
+
+function frame(now) {
+  const dt = Math.min(Math.max(0, (now - _lastTime) / 1000), 0.1);
+  _lastTime = now;
+
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (state === 'help') {
+    if (_pressed.size) show(_helpFrom);
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
+    if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
+  } else if (state === 'paused') {
+    if (wasPressed('pause')) show('playing');
+    else if (wasPressed('leave') && history.length > 1) history.back();
+  } else if (wasPressed('pause')) {
+    show('paused');
+  } else {
+    _accumulator += dt;
+    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
+      _inStep = true;
+      update(STEP);
+      _inStep = false;
+      _stepPressed.clear();
+      _stepClicks.clear();
+      _accumulator -= STEP;
+    }
+  }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+
+  draw(dt);
+  $('score').textContent = formatScore(score);
+  shake = Math.max(0, shake - dt);
+  requestAnimationFrame(frame);
+}
+
+build();
+resizeCanvas();
+reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

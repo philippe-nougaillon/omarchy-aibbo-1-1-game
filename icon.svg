@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Rounded tile in Aïbbo's signature purple -->
+  <rect width="256" height="256" rx="56" fill="#5E1A8E"/>
+  <!-- Antenna stalk & rotated cyan diamond -->
+  <rect x="122" y="42" width="12" height="36" rx="6" fill="#F2F0F6"/>
+  <rect x="112" y="18" width="32" height="32" rx="6" fill="#3BB0DD" transform="rotate(45 128 34)"/>
+  <!-- Side ear pods -->
+  <rect x="26" y="114" width="22" height="48" rx="10" fill="#F2F0F6"/>
+  <rect x="208" y="114" width="22" height="48" rx="10" fill="#F2F0F6"/>
+  <!-- Bold white rounded head shell -->
+  <rect x="40" y="72" width="176" height="136" rx="48" fill="#F2F0F6"/>
+  <!-- Visor cutout (tile purple) -->
+  <rect x="60" y="92" width="136" height="96" rx="30" fill="#5E1A8E"/>
+  <!-- Iconic glowing cyan oval eyes & curved smile -->
+  <ellipse cx="102" cy="132" rx="12" ry="18" fill="#3BB0DD"/>
+  <ellipse cx="154" cy="132" rx="12" ry="18" fill="#3BB0DD"/>
+  <path d="M100 158 Q128 182 156 158" fill="none" stroke="#3BB0DD" stroke-width="10" stroke-linecap="round"/>
+</svg>
