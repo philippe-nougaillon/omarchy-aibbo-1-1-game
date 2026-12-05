@@ -38,6 +38,12 @@
   .screen .btn { margin: 12px 6px 2px; padding: 10px 22px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, var(--background)); color: var(--foreground); font: inherit; font-weight: 700; font-size: clamp(14px, 2.8vw, 17px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .screen .btn:active { transform: scale(0.95); background: color-mix(in srgb, var(--accent) 34%, var(--background)); }
   .screen .btn[hidden] { display: none; }
+  .screen-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; }
+  .screen-actions .btn { margin: 0; }
+  .lang-switch { display: inline-flex; align-items: center; gap: 2px; margin-top: 12px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 8%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); }
+  .screen-actions .lang-switch { margin-top: 0; }
+  .lang-switch button { padding: 4px 12px; border-radius: 999px; border: 0; background: transparent; color: color-mix(in srgb, var(--foreground) 65%, var(--background)); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.8px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.12s ease, color 0.12s ease; }
+  .lang-switch button.active { background: color-mix(in srgb, var(--accent) 26%, var(--background)); color: var(--accent); }
   .key { color: var(--accent); font-weight: 700; }
   .dim { color: color-mix(in srgb, var(--foreground) 58%, var(--background)); }
   .touch-only { display: none; }
@@ -46,6 +52,7 @@
   body.touch .desktop-only { display: none; }
   .touch-only-inline { display: none; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: clamp(13px, 2.6vw, 18px); text-align: left; }
+  #help td.key { white-space: nowrap; }
 
   /* Mobile multi-touch controls (hidden on desktop / Omarchy keyboard play) */
   #touch-controls { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; align-items: flex-end; padding: 12px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); pointer-events: none; z-index: 4; box-sizing: border-box; transition: opacity 0.15s ease; }
@@ -59,6 +66,7 @@
   .tbtn { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: inherit; font-size: 22px; font-weight: 800; color: var(--foreground); background: color-mix(in srgb, var(--background) 62%, transparent); border: 2px solid color-mix(in srgb, var(--foreground) 30%, transparent); backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26); touch-action: none; -webkit-tap-highlight-color: transparent; transition: transform 0.06s ease, background 0.06s ease, border-color 0.06s ease; }
   .tbtn.jump { width: 76px; height: 76px; font-size: 14px; letter-spacing: 1px; border-color: color-mix(in srgb, var(--accent) 65%, transparent); color: var(--accent); }
   .tbtn.run { width: 58px; height: 58px; font-size: 13px; letter-spacing: 0.5px; margin-top: 16px; border-color: color-mix(in srgb, var(--yellow) 55%, transparent); color: var(--yellow); }
+  html[lang="fr"] .tbtn.run { font-size: 10.5px; letter-spacing: 0; }
   .tbtn.crouch { width: 50px; height: 50px; font-size: 18px; }
   .tbtn.crouch[hidden] { display: none; }
   .tbtn.active { transform: scale(0.92); background: color-mix(in srgb, var(--accent) 34%, var(--background)); border-color: var(--accent); color: var(--foreground); }
@@ -79,6 +87,7 @@
     .tbtn { width: 56px; height: 56px; font-size: 20px; }
     .tbtn.jump { width: 68px; height: 68px; font-size: 13px; }
     .tbtn.run { width: 52px; height: 52px; font-size: 12px; margin-top: 12px; }
+    html[lang="fr"] .tbtn.run { font-size: 9.5px; }
     .tbtn.crouch { width: 44px; height: 44px; font-size: 16px; }
   }
   @media (max-height: 460px) and (orientation: landscape) {
@@ -95,48 +104,58 @@
 
 <div id="hud">
   <div class="hud-group">
-    <span class="pill">SCORE <span id="score" class="accent">0</span></span>
-    <span class="pill">COINS <span id="coins" class="gold">00</span></span>
+    <span class="pill"><span data-i18n="hudScore">SCORE</span> <span id="score" class="accent">0</span></span>
+    <span class="pill"><span data-i18n="hudCoins">COINS</span> <span id="coins" class="gold">00</span></span>
     <span class="pill" id="power-pill" hidden><span id="power-label" class="cyan">SUPER</span></span>
   </div>
   <div class="hud-group">
-    <span class="pill world-pill">WORLD <span class="accent">1-1</span></span>
-    <span class="pill">TIME <span id="timer">400</span></span>
-    <span class="pill dim best-pill">BEST <span id="best">—</span></span>
-    <button id="btn-mute" class="pill hud-btn" type="button" aria-label="Toggle sound"></button>
-    <button id="btn-pause" class="pill hud-btn" type="button" aria-label="Pause game"></button>
+    <span class="pill world-pill"><span data-i18n="hudWorld">WORLD</span> <span class="accent">1-1</span></span>
+    <span class="pill"><span data-i18n="hudTime">TIME</span> <span id="timer">400</span></span>
+    <span class="pill dim best-pill"><span data-i18n="hudBest">BEST</span> <span id="best">—</span></span>
+    <button id="btn-mute" class="pill hud-btn" type="button" data-i18n-aria="ariaMute" aria-label="Toggle sound"></button>
+    <button id="btn-pause" class="pill hud-btn" type="button" data-i18n-aria="ariaPause" aria-label="Pause game"></button>
   </div>
 </div>
 
-<div id="touch-controls" aria-label="Touch controls">
+<div id="touch-controls" data-i18n-aria="ariaTouchControls" aria-label="Touch controls">
   <div id="pad-move" class="tpad">
-    <button class="tbtn" type="button" data-action="left" aria-label="Move left">◀</button>
-    <button class="tbtn" type="button" data-action="right" aria-label="Move right">▶</button>
-    <button id="btn-crouch" class="tbtn crouch" type="button" data-action="down" aria-label="Crouch" hidden>▼</button>
+    <button class="tbtn" type="button" data-action="left" data-i18n-aria="ariaLeft" aria-label="Move left">◀</button>
+    <button class="tbtn" type="button" data-action="right" data-i18n-aria="ariaRight" aria-label="Move right">▶</button>
+    <button id="btn-crouch" class="tbtn crouch" type="button" data-action="down" data-i18n-aria="ariaCrouch" aria-label="Crouch" hidden>▼</button>
   </div>
   <div id="pad-actions" class="tpad">
-    <button class="tbtn run" type="button" data-action="run" aria-label="Sprint">RUN</button>
-    <button class="tbtn jump" type="button" data-action="jump" aria-label="Jump">JUMP</button>
+    <button class="tbtn run" type="button" data-action="run" data-i18n="btnRun" data-i18n-aria="ariaRun" aria-label="Sprint">RUN</button>
+    <button class="tbtn jump" type="button" data-action="jump" data-i18n="btnJump" data-i18n-aria="ariaJump" aria-label="Jump">JUMP</button>
   </div>
 </div>
 
 <div id="title" class="screen show"><div>
   <h1>AÏBBO 1-1</h1>
-  <p>Run, jump, and stomp through World 1-1 to reach the fortress flagpole.</p>
-  <p class="desktop-only"><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move · <span class="key">Space</span> / <span class="key">↑</span> jump · <span class="key">Shift</span> sprint</p>
-  <p class="dim desktop-only">Press <span class="key">Space</span> to start · ? for all controls</p>
-  <p class="dim touch-only">Use on-screen buttons to run, sprint, and jump</p>
-  <p class="touch-only"><span class="key">Tap anywhere</span> to start</p>
-  <button id="btn-install" class="btn" type="button" hidden>Install App</button>
+  <p data-i18n="titleTagline">Run, jump, and stomp through World 1-1 to reach the fortress flagpole.</p>
+  <p class="desktop-only" data-i18n-html="titleControls"><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move · <span class="key">Space</span> / <span class="key">↑</span> jump · <span class="key">Shift</span> sprint</p>
+  <p class="dim desktop-only" data-i18n-html="titleStartDesktop">Press <span class="key">Space</span> to start · ? for all controls</p>
+  <p class="dim touch-only" data-i18n="titleTouchHint">Use on-screen buttons to run, sprint, and jump</p>
+  <p class="touch-only" data-i18n-html="titleStartTouch"><span class="key">Tap anywhere</span> to start</p>
+  <div class="screen-actions">
+    <button id="btn-install" class="btn" type="button" hidden data-i18n="installApp">Install App</button>
+    <div class="lang-switch" role="group" data-i18n-aria="ariaLang" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+    </div>
+  </div>
 </div></div>
 
 <div id="paused" class="screen"><div>
-  <h1>PAUSED</h1>
-  <p class="desktop-only">Press <span class="key">Esc</span> to resume</p>
-  <p class="leave desktop-only">Press <span class="key">Q</span> to go back to Game Vibes</p>
+  <h1 data-i18n="pausedTitle">PAUSED</h1>
+  <p class="desktop-only" data-i18n-html="pausedResume">Press <span class="key">Esc</span> to resume</p>
+  <p class="leave desktop-only" data-i18n-html="pausedLeave">Press <span class="key">Q</span> to go back to Game Vibes</p>
   <div class="touch-only">
-    <button id="btn-resume" class="btn" type="button">Resume</button>
-    <button id="btn-restart" class="btn" type="button">Restart</button>
+    <button id="btn-resume" class="btn" type="button" data-i18n="btnResume">Resume</button>
+    <button id="btn-restart" class="btn" type="button" data-i18n="btnRestart">Restart</button>
+  </div>
+  <div class="lang-switch" role="group" data-i18n-aria="ariaLang" aria-label="Language">
+    <button type="button" data-lang="en" aria-pressed="true">EN</button>
+    <button type="button" data-lang="fr" aria-pressed="false">FR</button>
   </div>
 </div></div>
 
@@ -144,22 +163,22 @@
   <h1 id="over-title">GAME OVER</h1>
   <p id="over-detail"></p>
   <p id="over-best" class="key"></p>
-  <p class="desktop-only">Press <span class="key">Space</span> to play again</p>
-  <p class="touch-only"><span class="key">Tap anywhere</span> to play again</p>
+  <p class="desktop-only" data-i18n-html="overReplayDesktop">Press <span class="key">Space</span> to play again</p>
+  <p class="touch-only" data-i18n-html="overReplayTouch"><span class="key">Tap anywhere</span> to play again</p>
 </div></div>
 
 <div id="help" class="screen"><div>
-  <h1>CONTROLS</h1>
+  <h1 data-i18n="helpTitle">CONTROLS</h1>
   <table>
-    <tr><td class="key">← → / A D</td><td>Run left / right</td></tr>
-    <tr><td class="key">Space / ↑ / W</td><td>Jump (hold for higher jump)</td></tr>
-    <tr><td class="key">Shift / X</td><td>Sprint fast</td></tr>
-    <tr><td class="key">↓ / S</td><td>Crouch (when Super Aïbbo)</td></tr>
-    <tr><td class="key">Esc / P</td><td>Pause, resume, back to all games</td></tr>
-    <tr><td class="key">M</td><td>Sound on or off</td></tr>
-    <tr><td class="key">?</td><td>This help</td></tr>
+    <tr><td class="key" data-i18n="helpKeyMove">← → / A D</td><td data-i18n="helpDescMove">Run left / right</td></tr>
+    <tr><td class="key" data-i18n="helpKeyJump">Space / ↑ / W</td><td data-i18n="helpDescJump">Jump (hold for higher jump)</td></tr>
+    <tr><td class="key" data-i18n="helpKeyRun">Shift / X</td><td data-i18n="helpDescRun">Sprint fast</td></tr>
+    <tr><td class="key" data-i18n="helpKeyCrouch">↓ / S</td><td data-i18n="helpDescCrouch">Crouch (when Super Aïbbo)</td></tr>
+    <tr><td class="key" data-i18n="helpKeyPause">Esc / P</td><td data-i18n="helpDescPause">Pause, resume, back to all games</td></tr>
+    <tr><td class="key" data-i18n="helpKeyMute">M</td><td data-i18n="helpDescMute">Sound on or off</td></tr>
+    <tr><td class="key">?</td><td data-i18n="helpDescHelp">This help</td></tr>
   </table>
-  <p class="dim">Press any key to close</p>
+  <p class="dim" data-i18n="helpClose">Press any key to close</p>
 </div></div>
 
 <script type="module">
@@ -174,7 +193,7 @@ const PALETTE = themed({
   red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
 });
 const BEST_IS = 'higher';
-const formatScore = value => Math.floor(value).toLocaleString();
+const formatScore = value => Math.floor(value).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US');
 const KEY_REPEAT = false;
 
 // =============================================================================
@@ -205,6 +224,177 @@ const saved = {
   set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
   remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
 };
+
+const I18N = {
+  en: {
+    metaDesc: 'Run, jump, and stomp through World 1-1 as Aïbbo',
+    hudScore: 'SCORE',
+    hudCoins: 'COINS',
+    hudWorld: 'WORLD',
+    hudTime: 'TIME',
+    hudBest: 'BEST',
+    super: 'SUPER',
+    starPower: 'STAR POWER',
+    ariaMute: 'Toggle sound',
+    ariaPause: 'Pause game',
+    ariaTouchControls: 'Touch controls',
+    ariaLeft: 'Move left',
+    ariaRight: 'Move right',
+    ariaCrouch: 'Crouch',
+    ariaRun: 'Sprint',
+    ariaJump: 'Jump',
+    ariaLang: 'Language',
+    btnRun: 'RUN',
+    btnJump: 'JUMP',
+    titleTagline: 'Run, jump, and stomp through World 1-1 to reach the fortress flagpole.',
+    titleControls: '<span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move · <span class="key">Space</span> / <span class="key">↑</span> jump · <span class="key">Shift</span> sprint',
+    titleStartDesktop: 'Press <span class="key">Space</span> to start · ? for all controls',
+    titleTouchHint: 'Use on-screen buttons to run, sprint, and jump',
+    titleStartTouch: '<span class="key">Tap anywhere</span> to start',
+    installApp: 'Install App',
+    pausedTitle: 'PAUSED',
+    pausedResume: 'Press <span class="key">Esc</span> to resume',
+    pausedLeave: 'Press <span class="key">Q</span> to go back to Game Vibes',
+    btnResume: 'Resume',
+    btnRestart: 'Restart',
+    overReplayDesktop: 'Press <span class="key">Space</span> to play again',
+    overReplayTouch: '<span class="key">Tap anywhere</span> to play again',
+    helpTitle: 'CONTROLS',
+    helpKeyMove: '← → / A D',
+    helpDescMove: 'Run left / right',
+    helpKeyJump: 'Space / ↑ / W',
+    helpDescJump: 'Jump (hold for higher jump)',
+    helpKeyRun: 'Shift / X',
+    helpDescRun: 'Sprint fast',
+    helpKeyCrouch: '↓ / S',
+    helpDescCrouch: 'Crouch (when Super Aïbbo)',
+    helpKeyPause: 'Esc / P',
+    helpDescPause: 'Pause, resume, back to all games',
+    helpKeyMute: 'M',
+    helpDescMute: 'Sound on or off',
+    helpDescHelp: 'This help',
+    helpClose: 'Press any key to close',
+    scoreLabel: 'Score',
+    youWin: 'YOU WIN',
+    gameOver: 'GAME OVER',
+    courseClear: 'COURSE CLEAR!',
+    newBest: 'New best!',
+    deathEnemy: 'Bumped into an enemy!',
+    deathTime: 'Time ran out!',
+    deathPit: 'Fell into a pit!',
+    popSuper: 'SUPER! +1000',
+    popStar: 'STAR! +1000',
+    popTimeBonus: ({ bonus }) => `TIME BONUS +${bonus}`,
+    clearDetail: ({ score, coins }) => `World 1-1 cleared · Score ${score} · ${coins} ${coins === 1 ? 'coin' : 'coins'}`,
+  },
+  fr: {
+    metaDesc: 'Cours, saute et écrase les ennemis dans le Monde 1-1 avec Aïbbo',
+    hudScore: 'SCORE',
+    hudCoins: 'PIÈCES',
+    hudWorld: 'MONDE',
+    hudTime: 'TEMPS',
+    hudBest: 'RECORD',
+    super: 'SUPER',
+    starPower: 'ÉTOILE',
+    ariaMute: 'Activer ou couper le son',
+    ariaPause: 'Mettre en pause',
+    ariaTouchControls: 'Contrôles tactiles',
+    ariaLeft: 'Aller à gauche',
+    ariaRight: 'Aller à droite',
+    ariaCrouch: "S'accroupir",
+    ariaRun: 'Courir',
+    ariaJump: 'Sauter',
+    ariaLang: 'Langue',
+    btnRun: 'COURIR',
+    btnJump: 'SAUT',
+    titleTagline: "Cours, saute et écrase les ennemis dans le Monde 1-1 jusqu'au drapeau de la forteresse.",
+    titleControls: '<span class="key">←</span> <span class="key">→</span> ou <span class="key">Q</span> <span class="key">D</span> bouger · <span class="key">Espace</span> / <span class="key">↑</span> sauter · <span class="key">Maj</span> courir',
+    titleStartDesktop: 'Appuie sur <span class="key">Espace</span> pour jouer · ? pour les contrôles',
+    titleTouchHint: "Utilise les boutons à l'écran pour courir et sauter",
+    titleStartTouch: '<span class="key">Touche l\'écran</span> pour commencer',
+    installApp: "Installer l'app",
+    pausedTitle: 'PAUSE',
+    pausedResume: 'Appuie sur <span class="key">Échap</span> pour reprendre',
+    pausedLeave: 'Appuie sur <span class="key">Q</span> pour revenir à Game Vibes',
+    btnResume: 'Reprendre',
+    btnRestart: 'Recommencer',
+    overReplayDesktop: 'Appuie sur <span class="key">Espace</span> pour rejouer',
+    overReplayTouch: '<span class="key">Touche l\'écran</span> pour rejouer',
+    helpTitle: 'CONTRÔLES',
+    helpKeyMove: '← → / Q D',
+    helpDescMove: 'Courir à gauche / droite',
+    helpKeyJump: 'Espace / ↑ / Z',
+    helpDescJump: 'Sauter (maintenir pour sauter plus haut)',
+    helpKeyRun: 'Maj / X',
+    helpDescRun: 'Courir vite (sprint)',
+    helpKeyCrouch: '↓ / S',
+    helpDescCrouch: "S'accroupir (en Super Aïbbo)",
+    helpKeyPause: 'Échap / P',
+    helpDescPause: 'Pause, reprendre, retour aux jeux',
+    helpKeyMute: 'M',
+    helpDescMute: 'Activer ou couper le son',
+    helpDescHelp: 'Afficher cette aide',
+    helpClose: 'Appuie sur une touche pour fermer',
+    scoreLabel: 'Score',
+    youWin: 'VICTOIRE !',
+    gameOver: 'PARTIE TERMINÉE',
+    courseClear: 'NIVEAU TERMINÉ !',
+    newBest: 'Nouveau record !',
+    deathEnemy: 'Touché par un ennemi !',
+    deathTime: 'Temps écoulé !',
+    deathPit: 'Tombé dans le vide !',
+    popSuper: 'SUPER ! +1000',
+    popStar: 'ÉTOILE ! +1000',
+    popTimeBonus: ({ bonus }) => `BONUS TEMPS +${bonus}`,
+    clearDetail: ({ score, coins }) => `Monde 1-1 terminé · Score ${score} · ${coins} ${coins > 1 ? 'pièces' : 'pièce'}`,
+  },
+};
+
+function detectLang() {
+  const param = launchParam('lang')?.toLowerCase();
+  if (param === 'fr' || param === 'en') return param;
+  const stored = saved.get('lang', null);
+  if (stored === 'fr' || stored === 'en') return stored;
+  const navLangs = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
+  for (const code of navLangs) {
+    const base = String(code).toLowerCase().split('-')[0];
+    if (base === 'fr' || base === 'en') return base;
+  }
+  return 'en';
+}
+
+let lang = detectLang();
+function t(key, vars) {
+  const entry = I18N[lang]?.[key] ?? I18N.en[key];
+  return typeof entry === 'function' ? entry(vars) : entry;
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  const desc = document.querySelector('meta[name="description"]');
+  if (desc) desc.content = t('metaDesc');
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const btn of document.querySelectorAll('.lang-switch button[data-lang]')) {
+    const active = btn.dataset.lang === lang;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  if (typeof P !== 'undefined' && P && $('power-label')) {
+    $('power-label').textContent = P.star > 0 ? t('starPower') : t('super');
+  }
+  if (typeof best !== 'undefined' && $('best')) {
+    $('best').textContent = best === null ? '—' : formatScore(best);
+  }
+}
+
+function setLang(next, persist = true) {
+  if (next !== 'en' && next !== 'fr') return;
+  lang = next;
+  if (persist) saved.set('lang', lang);
+  applyLang();
+}
 
 const FIXED_SEED = launchParam('seed') !== null;
 let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
@@ -779,7 +969,7 @@ function hurtPlayer() {
     sound(360, 0.14, 'sawtooth', 160, 0.14);
     setTimeout(() => sound(240, 0.16, 'sawtooth', 120, 0.12), 100);
   } else {
-    killPlayer('Bumped into an enemy!');
+    killPlayer('deathEnemy');
   }
 }
 
@@ -801,7 +991,7 @@ function update(dt) {
     P.y += P.vy * dt;
     finishTimer -= dt;
     if (finishTimer <= 0) {
-      endRound(false, { detail: `${P.deathReason} · Score ${formatScore(score)}` });
+      endRound(false, { detail: `${t(P.deathReason)} · ${t('scoreLabel')} ${formatScore(score)}` });
     }
     return;
   }
@@ -814,14 +1004,14 @@ function update(dt) {
   // Timer
   timeLeft = Math.max(0, timeLeft - dt * 1.25);
   $('timer').textContent = String(Math.ceil(timeLeft));
-  if (timeLeft <= 0) return killPlayer('Time ran out!');
+  if (timeLeft <= 0) return killPlayer('deathTime');
 
   if (P.invuln > 0) P.invuln = Math.max(0, P.invuln - dt);
   if (P.star > 0) {
     P.star = Math.max(0, P.star - dt);
     if (P.star <= 0) {
       $('power-pill').hidden = !P.super;
-      $('power-label').textContent = 'SUPER';
+      $('power-label').textContent = t('super');
     }
   }
 
@@ -931,7 +1121,7 @@ function update(dt) {
   }
 
   // Pit check
-  if (P.y < -2.2) return killPlayer('Fell into a pit!');
+  if (P.y < -2.2) return killPlayer('deathPit');
 
   // Flagpole grab! (Triggers whether leaping to the top of the pole or reaching the base pedestal)
   if (P.x + P.halfW >= FLAG_X - 0.06) {
@@ -977,17 +1167,17 @@ function update(dt) {
       it.alive = false;
       if (it.type === 'power') {
         if (!P.super) { P.super = true; P.height = 1.56; P.squashX = 0.8; P.squashY = 1.3; }
-        addScore(1000, it.x, it.y + 0.9, 'SUPER! +1000', C.aibboLightCyan);
+        addScore(1000, it.x, it.y + 0.9, t('popSuper'), C.aibboLightCyan);
         $('power-pill').hidden = false;
         $('btn-crouch').hidden = false;
-        if (P.star <= 0) $('power-label').textContent = 'SUPER';
+        if (P.star <= 0) $('power-label').textContent = t('super');
         playPowerUpSound();
         spawnParticles(P.x, P.y + 0.8, C.aibboCyan, 22, 6.5);
       } else if (it.type === 'star') {
         P.star = 10.0;
-        addScore(1000, it.x, it.y + 0.9, 'STAR! +1000', C.coinHi);
+        addScore(1000, it.x, it.y + 0.9, t('popStar'), C.coinHi);
         $('power-pill').hidden = false;
-        $('power-label').textContent = 'STAR POWER';
+        $('power-label').textContent = t('starPower');
         playPowerUpSound();
         spawnParticles(P.x, P.y + 0.8, C.coin, 26, 7.5);
       }
@@ -1127,7 +1317,7 @@ function updateFinishSequence(dt) {
       finishTimer = 2.2;
       goalSparkTimer = 0;
       const timeBonus = Math.ceil(timeLeft) * 10;
-      addScore(timeBonus, CASTLE_DOOR_X, 5.8, `TIME BONUS +${timeBonus}`, C.aibboLightCyan);
+      addScore(timeBonus, CASTLE_DOOR_X, 5.8, t('popTimeBonus', { bonus: timeBonus }), C.aibboLightCyan);
     }
   } else if (finishPhase === 'wave') {
     castleFlagY = Math.min(6.0, castleFlagY + 2.4 * dt);
@@ -1143,8 +1333,8 @@ function updateFinishSequence(dt) {
     finishTimer -= dt;
     if (finishTimer <= 0) {
       endRound(true, {
-        title: 'COURSE CLEAR!',
-        detail: `World 1-1 cleared · Score ${formatScore(score)} · ${coins} coins`,
+        title: t('courseClear'),
+        detail: t('clearDetail', { score: formatScore(score), coins }),
       });
     }
   }
@@ -2125,6 +2315,13 @@ $('btn-restart').addEventListener('pointerdown', e => {
   _unlockSound();
   startRound();
 });
+for (const btn of document.querySelectorAll('.lang-switch button[data-lang]')) {
+  btn.addEventListener('pointerdown', e => e.stopPropagation());
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    setLang(btn.dataset.lang, true);
+  });
+}
 
 function show(next) {
   state = next;
@@ -2148,9 +2345,9 @@ function endRound(won, { title, detail } = {}) {
   if (state !== 'playing') return;
   const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
   if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
-  $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
-  $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
-  $('over-best').textContent = isBest ? 'New best!' : '';
+  $('over-title').textContent = title ?? (won ? t('youWin') : t('gameOver'));
+  $('over-detail').textContent = detail ?? `${t('scoreLabel')} ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? t('newBest') : '';
   show(won ? 'won' : 'over');
 }
 
@@ -2202,6 +2399,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+applyLang();
 build();
 resizeCanvas();
 reset();

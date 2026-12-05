@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aibbo-1-1-v1';
+const CACHE_NAME = 'aibbo-1-1-v2';
 const APP_SHELL = [
   './',
   './index.html',

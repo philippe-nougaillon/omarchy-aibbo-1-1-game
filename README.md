@@ -34,6 +34,7 @@ Every color in the sky, terrain, blocks, and Aïbbo's shell derives from the act
 - **Synthesized Audio & High Scores** — Procedural Web Audio sound effects and fanfares, plus automatic local best-score tracking.
 - **Smartphone & Touch Ready** — Automatic multi-touch on-screen controls (`◀` `▶`, `RUN`, `JUMP`, `▼`, pause, and mute) with thumb-slide support and responsive portrait/landscape framing.
 - **Installable PWA & Offline Play** — Includes a web app manifest, maskable/iOS app icons, and service worker caching so you can install it to your home screen or desktop and play offline.
+- **Bilingual (English & French)** — Automatically matches your browser/system language (`en` / `fr`), with an in-game `EN | FR` switch on the title and pause screens.
 - **Zero Dependencies** — Pure HTML5 Canvas and synthesized Web Audio with no external libraries or CDNs.
 
 ## Controls
@@ -63,6 +64,7 @@ To install **Aïbbo 1-1** as an offline-capable app:
 Or open [`index.html`](index.html) locally in any modern web browser.
 
 Optional URL hash parameters:
+- `#lang=fr` or `#lang=en` — Force French or English UI.
 - `#seed=1` — Deterministic random seed for reproducible runs.
 - `#palette={...}` — JSON color palette override (`mode`, `background`, `foreground`, `accent`, etc.).
 
